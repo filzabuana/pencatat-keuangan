@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#5BB5E5" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LangitKas" />
   <title>LangitKas — Pencatatan Keuangan</title>
@@ -81,6 +81,43 @@
 
       <!-- ==================== TAB 1: BERANDA ==================== -->
       <section x-show="tab === 'home'" x-transition.opacity.duration.150ms class="space-y-5">
+
+        <!-- First-time Notice Banner (Mode Demo) -->
+        <div
+          x-show="!isConnected && !demoBannerDismissed"
+          class="rounded-2xl bg-skysoft-100/90 border border-skysoft-200 p-3.5 flex items-start gap-2.5"
+        >
+          <span class="w-8 h-8 rounded-xl bg-white text-skysoft-500 flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+            <i data-lucide="info" class="w-4 h-4"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[12px] font-bold text-ink">Sedang memakai Mode Demo</p>
+            <p class="text-[11px] text-ink-soft leading-relaxed mt-0.5">
+              Data ini hanya contoh &amp; tersimpan di browser ini. Hubungkan Google Spreadsheet sendiri agar data aman &amp; sinkron antar perangkat.
+            </p>
+            <div class="mt-2 flex items-center gap-2">
+              <button
+                @click="tab = 'settings'"
+                class="px-3 py-1.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[11px] font-bold transition"
+              >
+                Hubungkan Sheet
+              </button>
+              <button
+                @click="guideModalOpen = true; refreshIcons()"
+                class="px-3 py-1.5 rounded-xl bg-white text-skysoft-600 border border-skysoft-200 text-[11px] font-bold transition"
+              >
+                Panduan
+              </button>
+            </div>
+          </div>
+          <button
+            @click="dismissDemoBanner()"
+            class="w-6 h-6 rounded-full text-ink-muted hover:bg-white/80 flex items-center justify-center shrink-0"
+            aria-label="Tutup pemberitahuan"
+          >
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
 
         <!-- Hero Total Balance Card -->
         <div class="hero-card rounded-[26px] p-5 text-white shadow-lg shadow-skysoft-400/25">

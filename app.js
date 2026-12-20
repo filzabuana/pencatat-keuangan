@@ -127,6 +127,7 @@ function financeApp() {
     isSyncing: false,
     syncStatusText: '',
     syncError: '',
+    demoBannerDismissed: false,
     apiForm: {
       gasUrl: '',
       pin: ''
@@ -352,12 +353,27 @@ function financeApp() {
         this.showToast('Tempel URL Web App terlebih dahulu');
         return;
       }
-      if (!url.startsWith('https://script.google.com/')) {
-        this.showToast('Pastikan URL berasal dari script.google.com');
+      if (url.includes('/macros/library/')) {
+        this.syncError = 'Itu URL Library, bukan Web App. Deploy ulang dan pilih tipe "Web app" (format: .../macros/s/.../exec).';
+        this.showToast('Salah tipe deployment (Library)');
+        return;
+      }
+      if (!url.startsWith('https://script.google.com/macros/s/')) {
+        this.syncError = 'Format URL tidak valid. Gunakan Web App URL dari Apps Script (https://script.google.com/macros/s/.../exec).';
+        this.showToast('Format URL Web App tidak valid');
+        return;
+      }
+      if (url.endsWith('/dev')) {
+        this.syncError = 'Jangan pakai URL /dev (khusus mode test). Gunakan URL yang berakhiran /exec.';
+        this.showToast('Gunakan URL yang berakhiran /exec');
         return;
       }
       this.saveConfig();
       await this.syncFromSheet(false);
+    },
+
+    dismissDemoBanner() {
+      this.demoBannerDismissed = true;
     },
 
     disconnectSheet() {
