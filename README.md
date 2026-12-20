@@ -3,10 +3,18 @@
 Aplikasi web pencatatan keuangan rumah tangga yang ringan, mobile-first dengan navigasi bawah (*bottom navigation bar*), tema biru pastel/biru langit, dan menggunakan **Google Spreadsheet + Google Apps Script** sebagai database gratis.
 
 ## Teknologi
-- **Alpine.js** + **Tailwind CSS** (CDN, tanpa build step)
+- **Alpine.js**
+- **Tailwind CSS** (dikompilasi lokal ke `dist/tailwind.css`, tanpa CDN)
 - **Chart.js** (grafik donat kategori & tren 6 bulan)
 - **Lucide Icons** & Google Fonts (**Plus Jakarta Sans**)
 - **Google Apps Script** (`Code.gs`) + **Google Spreadsheet**
+
+## Pengembangan Tampilan (Tailwind CSS)
+Hasil build `dist/tailwind.css` sudah disertakan di repository sehingga GitHub Pages / Cloudflare Pages tetap bisa jalan langsung tanpa build step. Jika nanti Anda menambah class Tailwind baru di `index.html` atau `app.js`, jalankan:
+```bash
+npm install
+npm run build:css
+```
 
 ## Setup Google Sheets & Apps Script
 1. Buat **Google Spreadsheet** baru (misal: `LangitKas Database`).

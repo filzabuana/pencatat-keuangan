@@ -1,0 +1,13 @@
+{
+  "name": "langitkas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi pencatatan keuangan mobile-first dengan Google Sheets & Apps Script",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./dist/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./src/input.css -o ./dist/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
