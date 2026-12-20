@@ -502,6 +502,14 @@
               Putuskan
             </button>
           </div>
+
+          <button
+            @click="guideModalOpen = true; refreshIcons()"
+            class="w-full py-2 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 border border-skysoft-200 text-skysoft-600 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition"
+          >
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            Panduan Setup Google Sheets Sendiri
+          </button>
         </div>
 
         <!-- Export & Reset -->
@@ -773,6 +781,80 @@
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 text-white text-[13px] font-bold">Tambah Kategori</button>
         </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: PANDUAN SETUP GOOGLE SHEETS ==================== -->
+    <div x-show="guideModalOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]" @click.self="guideModalOpen = false">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] max-h-[88dvh] overflow-y-auto sheet-content p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-[16px] font-extrabold text-ink">Panduan Setup Sendiri</h3>
+            <p class="text-[11px] text-ink-muted">Pakai Google Spreadsheet milikmu sendiri</p>
+          </div>
+          <button @click="guideModalOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 text-ink-soft flex items-center justify-center shrink-0">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-skysoft-50 border border-skysoft-200 p-3 text-[11px] text-ink-soft leading-relaxed">
+          <b>Privasi aman:</b> Data keuangan tersimpan 100% di Google Drive masing-masing. Pengunjung baru hanya melihat <b>Mode Demo</b> dan tidak bisa melihat data orang lain.
+        </div>
+
+        <ol class="space-y-2.5 text-[12px] text-ink-soft leading-relaxed">
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <span>Buat <b>Google Spreadsheet</b> baru di <a href="https://sheets.google.com" target="_blank" rel="noopener" class="text-skysoft-600 font-semibold underline">sheets.google.com</a> (beri nama bebas, misal <i>Keuangan Rumah</i>).</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <span>Di menu atas Spreadsheet, klik <b>Extensions → Apps Script</b> (atau <i>Ekstensi → Apps Script</i>).</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+            <div class="space-y-2 flex-1">
+              <span>Hapus isi <code>Code.gs</code> bawaan, lalu paste kode dari tombol di bawah:</span>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  @click="copyAppsScriptCode()"
+                  :disabled="copyingCode"
+                  class="flex-1 py-2 px-3 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
+                >
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span x-text="copyingCode ? 'Menyalin...' : 'Salin Kode Code.gs'"></span>
+                </button>
+                <a
+                  href="./Code.gs"
+                  target="_blank"
+                  rel="noopener"
+                  class="py-2 px-3 rounded-xl bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center"
+                >
+                  Lihat File
+                </a>
+              </div>
+            </div>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
+            <span>(Opsional) Isi <code>API_PIN</code> di baris atas editor Apps Script, misal <code>'482910'</code>, lalu tekan <b>Ctrl + S</b>.</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">5</span>
+            <span>Klik <b>Deploy → New deployment</b> → pilih <b>Web app</b> → <i>Execute as</i>: <b>Me</b> → <i>Who has access</i>: <b>Anyone</b> → <b>Deploy</b> &amp; izinkan akses Google.</span>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-skysoft-100 text-skysoft-600 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">6</span>
+            <span>Salin <b>URL Web App</b> (berakhiran <code>/exec</code>), tempel di menu <b>Setelan → Koneksi Google Sheets</b> beserta PIN yang sama, lalu klik <b>Hubungkan &amp; Sinkronkan</b>.</span>
+          </li>
+        </ol>
+
+        <button
+          @click="guideModalOpen = false"
+          class="w-full py-2.5 rounded-2xl bg-skysoft-500 text-white text-[13px] font-bold"
+        >
+          Mengerti, Tutup Panduan
+        </button>
       </div>
     </div>
 

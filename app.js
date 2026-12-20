@@ -111,6 +111,8 @@ function financeApp() {
     editingTxId: null,
     walletModalOpen: false,
     categoryModalOpen: false,
+    guideModalOpen: false,
+    copyingCode: false,
 
     // Filters on History tab
     searchQuery: '',
@@ -382,6 +384,22 @@ function financeApp() {
         hour: '2-digit',
         minute: '2-digit'
       });
+    },
+
+    async copyAppsScriptCode() {
+      this.copyingCode = true;
+      try {
+        const res = await fetch('./Code.gs');
+        if (!res.ok) throw new Error('Gagal memuat Code.gs');
+        const code = await res.text();
+        await navigator.clipboard.writeText(code);
+        this.showToast('Kode Code.gs disalin! Tinggal paste di Apps Script.');
+      } catch (e) {
+        this.showToast('Gagal menyalin otomatis. Buka file Code.gs di GitHub.');
+        console.error(e);
+      } finally {
+        this.copyingCode = false;
+      }
     },
 
     showToast(msg) {
