@@ -1,0 +1,18 @@
+{
+  "name": "LangitKas — Catatan Keuangan",
+  "short_name": "LangitKas",
+  "description": "Aplikasi pencatatan keuangan rumah tangga yang ringan, mobile-friendly, dan bernuansa biru pastel.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F2F8FD",
+  "theme_color": "#5BB5E5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

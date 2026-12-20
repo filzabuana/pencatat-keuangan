@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#5BB5E5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LangitKas" />
+  <title>LangitKas — Pencatatan Keuangan</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            skysoft: {
+              50: '#F2F8FD',
+              100: '#E0F2FE',
+              200: '#BAE6FD',
+              300: '#7DD3FC',
+              400: '#4AB0E6',
+              500: '#2D9BE0',
+              600: '#1E6FA5'
+            },
+            ink: {
+              DEFAULT: '#1B3654',
+              soft: '#4E6B8A',
+              muted: '#7B95B0'
+            },
+            mint: {
+              50: '#ECFDF5',
+              500: '#10B981',
+              600: '#059669'
+            },
+            coral: {
+              50: '#FFF1F2',
+              400: '#FB7185',
+              500: '#F43F5E'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- App Logic & Alpine.js -->
+  <script src="./app.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="antialiased">
+  <div x-data="financeApp()" x-init="init()" class="app-shell mx-auto max-w-[440px] relative flex flex-col">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 px-5 pt-4 pb-3 bg-[#EAF5FE]/85 backdrop-blur-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-skysoft-300 to-skysoft-500 flex items-center justify-center text-white shadow-sm shrink-0">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-ink-muted leading-tight">Halo, <span x-text="settings.greetingName"></span></p>
+            <h1 class="text-[15px] font-bold text-ink truncate leading-tight" x-text="settings.appName"></h1>
+          </div>
+        </div>
+
+        <!-- Status Badge -->
+        <button
+          @click="isConnected ? syncFromSheet(false) : (tab = 'settings')"
+          class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-skysoft-200 text-[11px] font-semibold text-skysoft-600 shadow-sm shrink-0 active:scale-95 transition"
+          :title="isConnected ? 'Tap untuk sinkronkan ulang' : 'Hubungkan Google Sheets'"
+        >
+          <span
+            class="w-1.5 h-1.5 rounded-full"
+            :class="syncError ? 'bg-coral-500' : (isSyncing ? 'bg-amber-400 animate-pulse' : (isConnected ? 'bg-mint-500' : 'bg-skysoft-400'))"
+          ></span>
+          <span x-text="isConnected ? (syncStatusText || 'Terhubung') : 'Demo'"></span>
+        </button>
+      </div>
+
+      <!-- Month Selector (shown on home, history, report) -->
+      <div x-show="tab !== 'settings'" class="mt-3 flex items-center justify-between bg-white/80 border border-skysoft-200/70 rounded-2xl px-2 py-1.5">
+        <button @click="shiftMonth(-1)" class="w-8 h-8 rounded-xl flex items-center justify-center text-ink-soft hover:bg-skysoft-100 active:scale-95 transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <span class="text-[13px] font-bold text-ink" x-text="formatMonthLabel(selectedMonth)"></span>
+        <button @click="shiftMonth(1)" class="w-8 h-8 rounded-xl flex items-center justify-center text-ink-soft hover:bg-skysoft-100 active:scale-95 transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-5 pb-28 pt-1 space-y-5">
+
+      <!-- ==================== TAB 1: BERANDA ==================== -->
+      <section x-show="tab === 'home'" x-transition.opacity.duration.150ms class="space-y-5">
+
+        <!-- Hero Total Balance Card -->
+        <div class="hero-card rounded-[26px] p-5 text-white shadow-lg shadow-skysoft-400/25">
+          <div class="relative z-10">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-white/90">Total Saldo Semua Dompet</span>
+              <button
+                @click="hideBalance = !hideBalance; refreshIcons()"
+                class="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition"
+                aria-label="Sembunyikan saldo"
+              >
+                <span x-show="!hideBalance"><i data-lucide="eye" class="w-3.5 h-3.5"></i></span>
+                <span x-show="hideBalance" x-cloak><i data-lucide="eye-off" class="w-3.5 h-3.5"></i></span>
+              </button>
+            </div>
+
+            <div class="mt-1.5 text-[28px] font-extrabold tracking-tight tabular-nums">
+              <span x-text="hideBalance ? 'Rp •••••••' : formatRupiah(totalBalance)"></span>
+            </div>
+
+            <!-- Income / Expense summary pills -->
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="rounded-2xl bg-white/20 backdrop-blur-sm px-3 py-2.5">
+                <div class="flex items-center gap-1.5 text-[11px] font-medium text-white/90">
+                  <span class="w-5 h-5 rounded-full bg-white/25 flex items-center justify-center">
+                    <i data-lucide="arrow-down-left" class="w-3 h-3"></i>
+                  </span>
+                  Pemasukan
+                </div>
+                <p class="mt-1 text-[14px] font-bold tabular-nums truncate" x-text="hideBalance ? 'Rp ••••' : formatRupiah(monthIncome)"></p>
+              </div>
+
+              <div class="rounded-2xl bg-white/20 backdrop-blur-sm px-3 py-2.5">
+                <div class="flex items-center gap-1.5 text-[11px] font-medium text-white/90">
+                  <span class="w-5 h-5 rounded-full bg-white/25 flex items-center justify-center">
+                    <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                  </span>
+                  Pengeluaran
+                </div>
+                <p class="mt-1 text-[14px] font-bold tabular-nums truncate" x-text="hideBalance ? 'Rp ••••' : formatRupiah(monthExpense)"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Budget Progress -->
+        <div class="soft-card rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[12px] font-bold text-ink">Anggaran Bulan Ini</p>
+              <p class="text-[11px] text-ink-muted tabular-nums mt-0.5">
+                Terpakai <span class="font-semibold text-ink-soft" x-text="hideBalance ? '•••' : formatRupiah(monthExpense)"></span>
+                dari <span x-text="formatRupiah(settings.monthlyBudget)"></span>
+              </p>
+            </div>
+            <span
+              class="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+              :class="budgetPercent >= 90 ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-skysoft-100 text-skysoft-600')"
+              x-text="budgetPercent + '%'"
+            ></span>
+          </div>
+          <div class="mt-3 h-2.5 rounded-full bg-skysoft-100 overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              :class="budgetPercent >= 90 ? 'bg-coral-400' : (budgetPercent >= 70 ? 'bg-amber-400' : 'bg-gradient-to-r from-skysoft-300 to-skysoft-500')"
+              :style="`width: ${budgetPercent}%`"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button @click="openNewTxSheet('keluar')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-xl bg-coral-50 text-coral-500 flex items-center justify-center">
+              <i data-lucide="minus-circle" class="w-4.5 h-4.5"></i>
+            </span>
+            <span class="text-[11px] font-semibold text-ink">Pengeluaran</span>
+          </button>
+          <button @click="openNewTxSheet('masuk')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-xl bg-mint-50 text-mint-500 flex items-center justify-center">
+              <i data-lucide="plus-circle" class="w-4.5 h-4.5"></i>
+            </span>
+            <span class="text-[11px] font-semibold text-ink">Pemasukan</span>
+          </button>
+          <button @click="openNewTxSheet('transfer')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
+              <i data-lucide="arrow-left-right" class="w-4.5 h-4.5"></i>
+            </span>
+            <span class="text-[11px] font-semibold text-ink">Transfer</span>
+          </button>
+        </div>
+
+        <!-- Wallets Horizontal Scroll -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-[13px] font-bold text-ink">Dompet & Rekening</h2>
+            <button @click="walletModalOpen = true; refreshIcons()" class="text-[11px] font-semibold text-skysoft-600 hover:underline">Kelola</button>
+          </div>
+          <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+            <template x-for="w in wallets" :key="w.id + '-' + w.icon">
+              <div class="soft-card rounded-2xl p-3.5 min-w-[140px] shrink-0">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-xl flex items-center justify-center text-white shrink-0" :style="`background:${w.color}`">
+                    <i :data-lucide="w.icon" class="w-3.5 h-3.5"></i>
+                  </span>
+                  <span class="text-[12px] font-semibold text-ink-soft truncate" x-text="w.name"></span>
+                </div>
+                <p class="mt-2.5 text-[14px] font-bold text-ink tabular-nums" x-text="hideBalance ? 'Rp ••••' : formatRupiah(getWalletBalance(w.id))"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-[13px] font-bold text-ink">Transaksi Terbaru</h2>
+            <button @click="tab = 'history'" class="text-[11px] font-semibold text-skysoft-600 hover:underline">Lihat semua</button>
+          </div>
+
+          <div x-show="recentTransactions.length === 0" class="soft-card rounded-2xl p-6 text-center">
+            <div class="w-11 h-11 mx-auto rounded-2xl bg-skysoft-100 text-skysoft-500 flex items-center justify-center">
+              <i data-lucide="inbox" class="w-5 h-5"></i>
+            </div>
+            <p class="mt-2 text-[13px] font-semibold text-ink">Belum ada transaksi</p>
+            <p class="text-[11px] text-ink-muted mt-0.5">Tekan tombol + di bawah untuk mulai mencatat.</p>
+          </div>
+
+          <div x-show="recentTransactions.length > 0" class="soft-card rounded-2xl divide-y divide-skysoft-100/80 overflow-hidden">
+            <template x-for="tx in recentTransactions" :key="tx.id + '-' + tx.type + '-' + tx.categoryId">
+              <button
+                @click="openEditTxSheet(tx)"
+                class="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-skysoft-50/70 active:bg-skysoft-100/50 transition"
+              >
+                <span
+                  class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                  :style="tx.type === 'transfer' ? 'background:#E0F2FE;color:#0284C7' : `background:${getCategory(tx.categoryId).color}1E;color:${getCategory(tx.categoryId).color}`"
+                >
+                  <i :data-lucide="tx.type === 'transfer' ? 'arrow-left-right' : getCategory(tx.categoryId).icon" class="w-4.5 h-4.5"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13px] font-bold text-ink truncate" x-text="tx.note || (tx.type === 'transfer' ? 'Transfer Antar Dompet' : getCategory(tx.categoryId).name)"></p>
+                  <p class="text-[11px] text-ink-muted truncate mt-0.5">
+                    <span x-text="tx.type === 'transfer' ? (getWallet(tx.walletId).name + ' → ' + getWallet(tx.toWalletId).name) : getCategory(tx.categoryId).name + ' • ' + getWallet(tx.walletId).name"></span>
+                    <span> • </span>
+                    <span x-text="formatDateShort(tx.date)"></span>
+                  </p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p
+                    class="text-[13px] font-bold tabular-nums"
+                    :class="tx.type === 'masuk' ? 'text-mint-600' : (tx.type === 'keluar' ? 'text-ink' : 'text-skysoft-600')"
+                    x-text="(tx.type === 'masuk' ? '+' : (tx.type === 'keluar' ? '-' : '')) + formatRupiah(tx.amount)"
+                  ></p>
+                </div>
+              </button>
+            </template>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: RIWAYAT ==================== -->
+      <section x-show="tab === 'history'" x-cloak x-transition.opacity.duration.150ms class="space-y-4">
+
+        <!-- Search & Wallet Filter -->
+        <div class="soft-card rounded-2xl p-3 space-y-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              x-model="searchQuery"
+              placeholder="Cari catatan, kategori, dompet..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-100 text-[13px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-skysoft-300"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button @click="filterType = 'all'" :class="filterType === 'all' ? 'bg-skysoft-500 text-white shadow-sm' : 'bg-skysoft-50 text-ink-soft'" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition">Semua</button>
+            <button @click="filterType = 'keluar'" :class="filterType === 'keluar' ? 'bg-coral-400 text-white shadow-sm' : 'bg-skysoft-50 text-ink-soft'" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition">Pengeluaran</button>
+            <button @click="filterType = 'masuk'" :class="filterType === 'masuk' ? 'bg-mint-500 text-white shadow-sm' : 'bg-skysoft-50 text-ink-soft'" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition">Pemasukan</button>
+            <button @click="filterType = 'transfer'" :class="filterType === 'transfer' ? 'bg-skysoft-600 text-white shadow-sm' : 'bg-skysoft-50 text-ink-soft'" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition">Transfer</button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] font-medium text-ink-muted">Filter dompet:</span>
+            <select x-model="filterWallet" class="bg-skysoft-50 border border-skysoft-200 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300">
+              <option value="all">Semua Dompet</option>
+              <template x-for="w in wallets" :key="w.id">
+                <option :value="w.id" x-text="w.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <!-- Grouped History List -->
+        <div x-show="filteredHistoryGroups.length === 0" class="soft-card rounded-2xl p-8 text-center">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-skysoft-100 text-skysoft-500 flex items-center justify-center">
+            <i data-lucide="calendar-x" class="w-6 h-6"></i>
+          </div>
+          <p class="mt-2.5 text-[13px] font-bold text-ink">Tidak ada transaksi cocok</p>
+          <p class="text-[11px] text-ink-muted mt-0.5">Coba ubah filter atau pindah ke bulan lain.</p>
+        </div>
+
+        <template x-for="group in filteredHistoryGroups" :key="group.date">
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-bold text-ink-muted px-1" x-text="group.label"></p>
+            <div class="soft-card rounded-2xl divide-y divide-skysoft-100/80 overflow-hidden">
+              <template x-for="tx in group.items" :key="tx.id + '-' + tx.type + '-' + tx.categoryId">
+                <button
+                  @click="openEditTxSheet(tx)"
+                  class="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-skysoft-50/70 transition"
+                >
+                  <span
+                    class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                    :style="tx.type === 'transfer' ? 'background:#E0F2FE;color:#0284C7' : `background:${getCategory(tx.categoryId).color}1E;color:${getCategory(tx.categoryId).color}`"
+                  >
+                    <i :data-lucide="tx.type === 'transfer' ? 'arrow-left-right' : getCategory(tx.categoryId).icon" class="w-4.5 h-4.5"></i>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[13px] font-bold text-ink truncate" x-text="tx.note || (tx.type === 'transfer' ? 'Transfer Antar Dompet' : getCategory(tx.categoryId).name)"></p>
+                    <p class="text-[11px] text-ink-muted truncate mt-0.5" x-text="tx.type === 'transfer' ? (getWallet(tx.walletId).name + ' → ' + getWallet(tx.toWalletId).name) : (getCategory(tx.categoryId).name + ' • ' + getWallet(tx.walletId).name)"></p>
+                  </div>
+                  <p
+                    class="text-[13px] font-bold tabular-nums shrink-0"
+                    :class="tx.type === 'masuk' ? 'text-mint-600' : (tx.type === 'keluar' ? 'text-ink' : 'text-skysoft-600')"
+                    x-text="(tx.type === 'masuk' ? '+' : (tx.type === 'keluar' ? '-' : '')) + formatRupiah(tx.amount)"
+                  ></p>
+                </button>
+              </template>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- ==================== TAB 3: LAPORAN ==================== -->
+      <section x-show="tab === 'report'" x-cloak x-transition.opacity.duration.150ms class="space-y-4">
+
+        <!-- Net Cashflow Summary -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="soft-card rounded-2xl p-3 text-center">
+            <p class="text-[10px] font-semibold text-ink-muted uppercase tracking-wide">Masuk</p>
+            <p class="mt-1 text-[13px] font-extrabold text-mint-600 tabular-nums" x-text="formatCompact(monthIncome)"></p>
+          </div>
+          <div class="soft-card rounded-2xl p-3 text-center">
+            <p class="text-[10px] font-semibold text-ink-muted uppercase tracking-wide">Keluar</p>
+            <p class="mt-1 text-[13px] font-extrabold text-coral-500 tabular-nums" x-text="formatCompact(monthExpense)"></p>
+          </div>
+          <div class="soft-card rounded-2xl p-3 text-center">
+            <p class="text-[10px] font-semibold text-ink-muted uppercase tracking-wide">Selisih</p>
+            <p class="mt-1 text-[13px] font-extrabold tabular-nums" :class="monthNet >= 0 ? 'text-skysoft-600' : 'text-coral-500'" x-text="formatCompact(monthNet)"></p>
+          </div>
+        </div>
+
+        <!-- Doughnut Chart Card -->
+        <div class="soft-card rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[13px] font-bold text-ink">Per Kategori</h2>
+            <div class="inline-flex bg-skysoft-50 p-1 rounded-xl border border-skysoft-100">
+              <button @click="reportTab = 'keluar'" :class="reportTab === 'keluar' ? 'bg-white text-ink shadow-sm' : 'text-ink-muted'" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">Keluar</button>
+              <button @click="reportTab = 'masuk'" :class="reportTab === 'masuk' ? 'bg-white text-ink shadow-sm' : 'text-ink-muted'" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">Masuk</button>
+            </div>
+          </div>
+
+          <div x-show="categorySummary.length === 0" class="py-8 text-center">
+            <p class="text-[12px] font-medium text-ink-muted">Belum ada data pada bulan ini.</p>
+          </div>
+
+          <div x-show="categorySummary.length > 0" class="space-y-4">
+            <div class="relative h-[200px] w-full flex items-center justify-center">
+              <canvas id="kategoriChart"></canvas>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span class="text-[10px] font-semibold text-ink-muted uppercase" x-text="reportTab === 'keluar' ? 'Total Keluar' : 'Total Masuk'"></span>
+                <span class="text-[15px] font-extrabold text-ink tabular-nums mt-0.5" x-text="formatCompact(reportTab === 'keluar' ? monthExpense : monthIncome)"></span>
+              </div>
+            </div>
+
+            <!-- Breakdown list -->
+            <div class="space-y-2.5">
+              <template x-for="item in categorySummary" :key="item.id + '-' + item.percent">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[12px]">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="`background:${item.color}`"></span>
+                      <span class="font-semibold text-ink truncate" x-text="item.name"></span>
+                      <span class="text-[10px] text-ink-muted" x-text="`(${item.count}x)`"></span>
+                    </div>
+                    <div class="text-right shrink-0 tabular-nums">
+                      <span class="font-bold text-ink" x-text="formatRupiah(item.amount)"></span>
+                      <span class="text-[10px] text-ink-muted ml-1" x-text="item.percent + '%'"></span>
+                    </div>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-skysoft-50 overflow-hidden">
+                    <div class="h-full rounded-full" :style="`width:${item.percent}%;background:${item.color}`"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6-Month Trend Bar Chart -->
+        <div class="soft-card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-[13px] font-bold text-ink">Tren 6 Bulan Terakhir</h2>
+            <span class="text-[11px] font-medium text-ink-muted">Masuk vs Keluar</span>
+          </div>
+          <div class="h-[220px] w-full">
+            <canvas id="trenChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: SETELAN ==================== -->
+      <section x-show="tab === 'settings'" x-cloak x-transition.opacity.duration.150ms class="space-y-4">
+
+        <!-- Profile & Budget -->
+        <div class="soft-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-skysoft-500"></i>
+            <h2 class="text-[13px] font-bold text-ink">Profil & Anggaran</h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-ink-muted mb-1">Nama Aplikasi</label>
+              <input type="text" x-model="settings.appName" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-ink-muted mb-1">Sapaan</label>
+              <input type="text" x-model="settings.greetingName" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Target Anggaran Bulanan (Rp)</label>
+            <input type="number" x-model="settings.monthlyBudget" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] text-ink tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          </div>
+
+          <button @click="saveSettings()" class="w-full py-2.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[13px] font-bold transition active:scale-[0.98]">
+            Simpan Pengaturan
+          </button>
+        </div>
+
+        <!-- Master Data Buttons -->
+        <div class="soft-card rounded-2xl divide-y divide-skysoft-100 overflow-hidden">
+          <button @click="walletModalOpen = true; refreshIcons()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-skysoft-50/70 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </span>
+              <div class="text-left">
+                <p class="text-[13px] font-bold text-ink">Kelola Dompet</p>
+                <p class="text-[11px] text-ink-muted" x-text="wallets.length + ' dompet aktif'"></p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+          </button>
+
+          <button @click="categoryModalOpen = true; refreshIcons()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-skysoft-50/70 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
+                <i data-lucide="tags" class="w-4 h-4"></i>
+              </span>
+              <div class="text-left">
+                <p class="text-[13px] font-bold text-ink">Kelola Kategori</p>
+                <p class="text-[11px] text-ink-muted" x-text="categories.length + ' kategori tersedia'"></p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+          </button>
+        </div>
+
+        <!-- Google Sheets / Apps Script Connection -->
+        <div class="soft-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sheet" class="w-4 h-4 text-mint-500"></i>
+              <h2 class="text-[13px] font-bold text-ink">Koneksi Google Sheets</h2>
+            </div>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+              :class="syncError ? 'bg-coral-50 text-coral-500' : (isConnected ? 'bg-mint-50 text-mint-600' : 'bg-skysoft-100 text-skysoft-600')"
+              x-text="isConnected ? (isSyncing ? 'Sinkronisasi...' : 'Terhubung') : 'Mode Demo'"
+            ></span>
+          </div>
+
+          <p class="text-[11px] text-ink-muted leading-relaxed" x-show="!isConnected">
+            Saat ini memakai <b>Mode Demo</b> (tersimpan di <code>localStorage</code> browser). Tempel URL Web App Google Apps Script di bawah untuk menarik & menyimpan data otomatis ke Google Sheet. Data demo tidak akan dikirim ke Sheet Anda.
+          </p>
+
+          <p class="text-[11px] text-ink-muted leading-relaxed" x-show="isConnected" x-cloak>
+            Terhubung ke Google Sheets. Sinkronisasi terakhir: <b class="text-ink-soft" x-text="formatLastSync(settings.lastSync)"></b>.
+          </p>
+
+          <div x-show="syncError" x-cloak class="rounded-xl bg-coral-50 border border-coral-400/30 px-3 py-2 text-[11px] font-medium text-coral-500" x-text="syncError"></div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">URL Web App Apps Script</label>
+            <input type="url" x-model="apiForm.gasUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[12px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">PIN / Token Keamanan (harus sama dengan Code.gs)</label>
+            <input type="password" x-model="apiForm.pin" placeholder="Kosongkan jika API_PIN kosong" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[12px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          </div>
+
+          <div class="flex gap-2">
+            <button
+              @click="connectAndSync()"
+              :disabled="isSyncing"
+              class="flex-1 py-2.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 disabled:opacity-60 text-white text-[12px] font-bold transition"
+              x-text="isSyncing ? 'Menghubungkan...' : (isConnected ? 'Sinkronkan Sekarang' : 'Hubungkan & Sinkronkan')"
+            ></button>
+            <button
+              x-show="isConnected"
+              x-cloak
+              @click="disconnectSheet()"
+              class="px-3.5 py-2.5 rounded-xl bg-coral-50 hover:bg-coral-400/15 text-coral-500 text-[12px] font-bold transition"
+            >
+              Putuskan
+            </button>
+          </div>
+        </div>
+
+        <!-- Export & Reset -->
+        <div class="grid gap-2.5" :class="isConnected ? 'grid-cols-1' : 'grid-cols-2'">
+          <button @click="exportCSV()" class="soft-card rounded-2xl py-3 px-3 flex items-center justify-center gap-2 text-[12px] font-bold text-ink hover:bg-skysoft-50 transition">
+            <i data-lucide="download" class="w-4 h-4 text-skysoft-500"></i>
+            Export CSV
+          </button>
+          <button x-show="!isConnected" @click="resetDemoData()" class="soft-card rounded-2xl py-3 px-3 flex items-center justify-center gap-2 text-[12px] font-bold text-coral-500 hover:bg-coral-50 transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            Reset Demo
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <nav class="bottom-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] z-30 px-4 pt-2 border-t border-skysoft-100">
+      <div class="grid grid-cols-5 items-end">
+        <button @click="tab = 'home'" class="flex flex-col items-center gap-1 py-1 transition" :class="tab === 'home' ? 'text-skysoft-500' : 'text-ink-muted'">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Beranda</span>
+        </button>
+
+        <button @click="tab = 'history'" class="flex flex-col items-center gap-1 py-1 transition" :class="tab === 'history' ? 'text-skysoft-500' : 'text-ink-muted'">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Riwayat</span>
+        </button>
+
+        <!-- Center FAB Add Button -->
+        <div class="flex flex-col items-center -mt-6">
+          <button
+            @click="openNewTxSheet('keluar')"
+            class="fab-add w-14 h-14 rounded-full text-white flex items-center justify-center transition"
+            aria-label="Tambah transaksi"
+          >
+            <i data-lucide="plus" class="w-7 h-7 stroke-[2.5]"></i>
+          </button>
+        </div>
+
+        <button @click="tab = 'report'" class="flex flex-col items-center gap-1 py-1 transition" :class="tab === 'report' ? 'text-skysoft-500' : 'text-ink-muted'">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Laporan</span>
+        </button>
+
+        <button @click="tab = 'settings'" class="flex flex-col items-center gap-1 py-1 transition" :class="tab === 'settings' ? 'text-skysoft-500' : 'text-ink-muted'">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Setelan</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT TRANSAKSI ==================== -->
+    <div
+      x-show="txSheetOpen"
+      x-cloak
+      class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]"
+      @click.self="txSheetOpen = false"
+      x-transition.opacity
+    >
+      <div
+        x-show="txSheetOpen"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="translate-y-full"
+        x-transition:enter-end="translate-y-0"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="translate-y-0"
+        x-transition:leave-end="translate-y-full"
+        class="w-full max-w-[440px] bg-white rounded-t-[28px] max-h-[90dvh] overflow-y-auto sheet-content shadow-2xl"
+      >
+        <div class="sticky top-0 bg-white pt-3 pb-2 px-5 z-10 border-b border-skysoft-100/70">
+          <div class="w-10 h-1 rounded-full bg-skysoft-200 mx-auto mb-3"></div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-[16px] font-extrabold text-ink" x-text="editingTxId ? 'Edit Transaksi' : 'Catat Transaksi'"></h3>
+            <button @click="txSheetOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 text-ink-soft flex items-center justify-center">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Type Switcher -->
+          <div class="mt-3 grid grid-cols-3 gap-1.5 bg-skysoft-50 p-1 rounded-2xl">
+            <button @click="setFormType('keluar')" :class="form.type === 'keluar' ? 'bg-white text-coral-500 shadow-sm' : 'text-ink-muted'" class="py-2 rounded-xl text-[12px] font-bold transition">Keluar</button>
+            <button @click="setFormType('masuk')" :class="form.type === 'masuk' ? 'bg-white text-mint-600 shadow-sm' : 'text-ink-muted'" class="py-2 rounded-xl text-[12px] font-bold transition">Masuk</button>
+            <button @click="setFormType('transfer')" :class="form.type === 'transfer' ? 'bg-white text-skysoft-600 shadow-sm' : 'text-ink-muted'" class="py-2 rounded-xl text-[12px] font-bold transition">Transfer</button>
+          </div>
+        </div>
+
+        <form @submit.prevent="saveTransaction()" class="px-5 pt-4 space-y-4">
+          <!-- Nominal -->
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Nominal</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] font-bold text-ink-muted">Rp</span>
+              <input
+                type="number"
+                inputmode="numeric"
+                x-model="form.amount"
+                placeholder="0"
+                required
+                class="w-full pl-11 pr-4 py-3 rounded-2xl bg-skysoft-50 border border-skysoft-200 text-[22px] font-extrabold text-ink tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-400"
+              />
+            </div>
+            <!-- Quick amount pills -->
+            <div class="flex gap-1.5 mt-2 overflow-x-auto no-scrollbar">
+              <template x-for="val in [10000, 25000, 50000, 100000, 250000]" :key="val">
+                <button
+                  type="button"
+                  @click="form.amount = String((Number(form.amount) || 0) + val)"
+                  class="px-2.5 py-1 rounded-lg bg-skysoft-50 border border-skysoft-200 text-[11px] font-semibold text-skysoft-600 whitespace-nowrap active:scale-95"
+                  x-text="'+' + formatCompact(val)"
+                ></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Category Grid (for keluar / masuk) -->
+          <div x-show="form.type !== 'transfer'">
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1.5">Kategori</label>
+            <div class="grid grid-cols-4 gap-2">
+              <template x-for="cat in availableCategoriesForForm" :key="cat.id + '-' + form.type">
+                <button
+                  type="button"
+                  @click="form.categoryId = cat.id"
+                  class="p-2 rounded-2xl border flex flex-col items-center gap-1 transition"
+                  :class="form.categoryId === cat.id ? 'bg-skysoft-100 border-skysoft-400 text-ink shadow-sm' : 'bg-white border-skysoft-100 text-ink-soft'"
+                >
+                  <span class="w-8 h-8 rounded-xl flex items-center justify-center" :style="`background:${cat.color}22;color:${cat.color}`">
+                    <i :data-lucide="cat.icon" class="w-4 h-4"></i>
+                  </span>
+                  <span class="text-[10px] font-semibold leading-tight text-center line-clamp-2" x-text="cat.name"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Wallets & Date -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-ink-muted mb-1" x-text="form.type === 'transfer' ? 'Dari Dompet' : 'Dompet'"></label>
+              <select x-model="form.walletId" class="w-full px-3 py-2.5 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300">
+                <template x-for="w in wallets" :key="w.id">
+                  <option :value="w.id" x-text="w.name"></option>
+                </template>
+              </select>
+            </div>
+
+            <div x-show="form.type === 'transfer'">
+              <label class="block text-[11px] font-semibold text-ink-muted mb-1">Ke Dompet</label>
+              <select x-model="form.toWalletId" class="w-full px-3 py-2.5 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300">
+                <template x-for="w in wallets" :key="w.id">
+                  <option :value="w.id" x-text="w.name"></option>
+                </template>
+              </select>
+            </div>
+
+            <div x-show="form.type !== 'transfer'">
+              <label class="block text-[11px] font-semibold text-ink-muted mb-1">Tanggal</label>
+              <input type="date" x-model="form.date" class="w-full px-3 py-2.5 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            </div>
+          </div>
+
+          <div x-show="form.type === 'transfer'">
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Tanggal</label>
+            <input type="date" x-model="form.date" class="w-full px-3 py-2.5 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          </div>
+
+          <!-- Note -->
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Catatan (opsional)</label>
+            <input type="text" x-model="form.note" placeholder="Contoh: Beli sayur & buah di pasar" class="w-full px-3.5 py-2.5 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          </div>
+
+          <!-- Submit / Delete -->
+          <div class="flex gap-2 pt-1">
+            <button
+              x-show="editingTxId"
+              type="button"
+              @click="deleteTransaction()"
+              class="px-4 py-3 rounded-2xl bg-coral-50 text-coral-500 font-bold text-[13px] active:scale-95 transition"
+            >
+              <i data-lucide="trash-2" class="w-4.5 h-4.5"></i>
+            </button>
+            <button
+              type="submit"
+              class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-skysoft-400 to-skysoft-500 text-white font-bold text-[14px] shadow-md shadow-skysoft-400/30 active:scale-[0.98] transition"
+              x-text="editingTxId ? 'Simpan Perubahan' : 'Simpan Transaksi'"
+            ></button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: KELOLA DOMPET ==================== -->
+    <div x-show="walletModalOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]" @click.self="walletModalOpen = false">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] max-h-[85dvh] overflow-y-auto sheet-content p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[16px] font-extrabold text-ink">Kelola Dompet</h3>
+          <button @click="walletModalOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 text-ink-soft flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <template x-for="w in wallets" :key="w.id">
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-skysoft-50 border border-skysoft-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl text-white flex items-center justify-center" :style="`background:${w.color}`">
+                  <i :data-lucide="w.icon" class="w-4 h-4"></i>
+                </span>
+                <div>
+                  <p class="text-[13px] font-bold text-ink" x-text="w.name"></p>
+                  <p class="text-[11px] text-ink-muted tabular-nums" x-text="'Saldo: ' + formatRupiah(getWalletBalance(w.id))"></p>
+                </div>
+              </div>
+              <button @click="removeWallet(w.id)" class="w-8 h-8 rounded-xl text-coral-500 hover:bg-coral-50 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </template>
+        </div>
+
+        <form @submit.prevent="addWallet()" class="pt-2 border-t border-skysoft-100 space-y-2.5">
+          <p class="text-[12px] font-bold text-ink">Tambah Dompet Baru</p>
+          <input type="text" x-model="newWalletName" placeholder="Nama (mis: Mandiri, OVO)" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          <input type="number" x-model="newWalletBalance" placeholder="Saldo awal (Rp)" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 text-white text-[13px] font-bold">Tambah Dompet</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: KELOLA KATEGORI ==================== -->
+    <div x-show="categoryModalOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]" @click.self="categoryModalOpen = false">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] max-h-[85dvh] overflow-y-auto sheet-content p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[16px] font-extrabold text-ink">Kelola Kategori</h3>
+          <button @click="categoryModalOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 text-ink-soft flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+          <template x-for="cat in categories" :key="cat.id">
+            <div class="flex items-center justify-between p-2.5 rounded-2xl bg-skysoft-50 border border-skysoft-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center" :style="`background:${cat.color}22;color:${cat.color}`">
+                  <i :data-lucide="cat.icon" class="w-4 h-4"></i>
+                </span>
+                <div>
+                  <p class="text-[13px] font-bold text-ink" x-text="cat.name"></p>
+                  <p class="text-[10px] font-semibold uppercase" :class="cat.type === 'masuk' ? 'text-mint-600' : 'text-coral-500'" x-text="cat.type === 'masuk' ? 'Pemasukan' : 'Pengeluaran'"></p>
+                </div>
+              </div>
+              <button @click="removeCategory(cat.id)" class="w-8 h-8 rounded-xl text-coral-500 hover:bg-coral-50 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </template>
+        </div>
+
+        <form @submit.prevent="addCategory()" class="pt-2 border-t border-skysoft-100 space-y-2.5">
+          <p class="text-[12px] font-bold text-ink">Tambah Kategori Baru</p>
+          <input type="text" x-model="newCatName" placeholder="Nama kategori (mis: Anak, Donasi)" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          <div class="grid grid-cols-2 gap-2">
+            <select x-model="newCatType" class="px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[12px] font-semibold">
+              <option value="keluar">Pengeluaran</option>
+              <option value="masuk">Pemasukan</option>
+            </select>
+            <input type="color" x-model="newCatColor" class="w-full h-[38px] rounded-xl bg-skysoft-50 border border-skysoft-200 p-1 cursor-pointer" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 text-white text-[13px] font-bold">Tambah Kategori</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div
+      x-show="toastMessage"
+      x-cloak
+      class="toast-enter fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-ink text-white text-[12px] font-semibold shadow-lg whitespace-nowrap"
+      x-text="toastMessage"
+    ></div>
+
+  </div>
+</body>
+</html>

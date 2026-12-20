@@ -1,0 +1,119 @@
+[x-cloak] {
+  display: none !important;
+}
+
+:root {
+  --bg-page: #F2F8FD;
+  --surface: #FFFFFF;
+  --sky-soft: #E0F2FE;
+  --sky-main: #4AB0E6;
+  --sky-deep: #1E6FA5;
+  --ink: #1B3654;
+  --muted: #647F9C;
+}
+
+html,
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #E7F1FA;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile-first app shell centered nicely on desktop */
+.app-shell {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, #EAF5FE 0%, #F4F9FD 34%, #F2F8FD 100%);
+  box-shadow: 0 20px 60px -24px rgba(30, 58, 95, 0.22);
+}
+
+/* Subtle dot pattern for hero balance card */
+.hero-card {
+  background: linear-gradient(135deg, #6BC5F2 0%, #3FA6E0 55%, #2B8AC6 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card::before {
+  content: "";
+  position: absolute;
+  top: -45px;
+  right: -35px;
+  width: 170px;
+  height: 170px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 72%);
+  pointer-events: none;
+}
+
+.hero-card::after {
+  content: "";
+  position: absolute;
+  bottom: -60px;
+  left: -30px;
+  width: 180px;
+  height: 180px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(224, 242, 254, 0.28) 0%, rgba(224, 242, 254, 0) 70%);
+  pointer-events: none;
+}
+
+/* Bottom Navigation safe area */
+.bottom-nav {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 -8px 28px -12px rgba(27, 54, 84, 0.14);
+}
+
+.fab-add {
+  background: linear-gradient(135deg, #67C3F3 0%, #2D9BE0 100%);
+  box-shadow: 0 10px 22px -6px rgba(45, 155, 224, 0.58);
+}
+
+.fab-add:active {
+  transform: scale(0.94);
+}
+
+/* Bottom sheet padding */
+.sheet-content {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Hide scrollbars on horizontal chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Soft card shadow */
+.soft-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(186, 222, 247, 0.55);
+  box-shadow: 0 6px 20px -12px rgba(30, 82, 128, 0.14);
+}
+
+/* Soft toast animation */
+@keyframes floatUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.toast-enter {
+  animation: floatUp 0.22s ease-out;
+}
