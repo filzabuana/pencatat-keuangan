@@ -164,20 +164,26 @@
         </div>
 
         <!-- Monthly Budget Progress -->
-        <div class="soft-card rounded-2xl p-4">
+        <div @click="tab = 'budget'" class="soft-card rounded-2xl p-4 cursor-pointer active:scale-[0.99] transition">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <p class="text-[12px] font-bold text-ink">Anggaran Bulan Ini</p>
+              <div class="flex items-center gap-1.5">
+                <p class="text-[12px] font-bold text-ink">Anggaran Bulan Ini</p>
+                <span x-show="overBudgetCount > 0" x-cloak class="px-1.5 py-0.5 rounded-full bg-coral-50 text-coral-500 text-[9px] font-bold" x-text="overBudgetCount + ' lewat batas'"></span>
+              </div>
               <p class="text-[11px] text-ink-muted tabular-nums mt-0.5">
                 Terpakai <span class="font-semibold text-ink-soft" x-text="hideBalance ? '•••' : formatRupiah(monthExpense)"></span>
                 dari <span x-text="formatRupiah(settings.monthlyBudget)"></span>
               </p>
             </div>
-            <span
-              class="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
-              :class="budgetPercent >= 90 ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-skysoft-100 text-skysoft-600')"
-              x-text="budgetPercent + '%'"
-            ></span>
+            <div class="flex items-center gap-1.5">
+              <span
+                class="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+                :class="budgetPercent >= 90 ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-skysoft-100 text-skysoft-600')"
+                x-text="budgetPercent + '%'"
+              ></span>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+            </div>
           </div>
           <div class="mt-3 h-2.5 rounded-full bg-skysoft-100 overflow-hidden">
             <div
@@ -189,24 +195,30 @@
         </div>
 
         <!-- Quick Actions -->
-        <div class="grid grid-cols-3 gap-2.5">
-          <button @click="openNewTxSheet('keluar')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+        <div class="grid grid-cols-4 gap-2">
+          <button @click="openNewTxSheet('keluar')" class="soft-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
             <span class="w-9 h-9 rounded-xl bg-coral-50 text-coral-500 flex items-center justify-center">
               <i data-lucide="minus-circle" class="w-4.5 h-4.5"></i>
             </span>
-            <span class="text-[11px] font-semibold text-ink">Pengeluaran</span>
+            <span class="text-[11px] font-semibold text-ink">Keluar</span>
           </button>
-          <button @click="openNewTxSheet('masuk')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <button @click="openNewTxSheet('masuk')" class="soft-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
             <span class="w-9 h-9 rounded-xl bg-mint-50 text-mint-500 flex items-center justify-center">
               <i data-lucide="plus-circle" class="w-4.5 h-4.5"></i>
             </span>
-            <span class="text-[11px] font-semibold text-ink">Pemasukan</span>
+            <span class="text-[11px] font-semibold text-ink">Masuk</span>
           </button>
-          <button @click="openNewTxSheet('transfer')" class="soft-card rounded-2xl py-3 px-2 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <button @click="openNewTxSheet('transfer')" class="soft-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
             <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
               <i data-lucide="arrow-left-right" class="w-4.5 h-4.5"></i>
             </span>
             <span class="text-[11px] font-semibold text-ink">Transfer</span>
+          </button>
+          <button @click="tab = 'budget'" class="soft-card rounded-2xl py-3 px-1.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="target" class="w-4.5 h-4.5"></i>
+            </span>
+            <span class="text-[11px] font-semibold text-ink">Anggaran</span>
           </button>
         </div>
 
@@ -430,6 +442,129 @@
         </div>
       </section>
 
+      <!-- ==================== TAB: ANGGARAN ==================== -->
+      <section x-show="tab === 'budget'" x-cloak x-transition.opacity.duration.150ms class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <button @click="tab = 'home'" class="w-8 h-8 rounded-xl bg-white border border-skysoft-200 flex items-center justify-center text-ink-soft hover:text-ink transition" aria-label="Kembali ke Beranda">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+              <h2 class="text-[15px] font-extrabold text-ink">Kelola Anggaran</h2>
+              <p class="text-[11px] text-ink-muted">Pantau batas pengeluaran bulanan &amp; per kategori</p>
+            </div>
+          </div>
+          <button @click="openMonthlyBudgetSheet()" class="px-3 py-1.5 rounded-xl bg-skysoft-100 text-skysoft-600 text-[11px] font-bold hover:bg-skysoft-200/70 transition">
+            Ubah Target
+          </button>
+        </div>
+
+        <!-- Overall Monthly Budget Card -->
+        <div class="soft-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-semibold text-ink-muted uppercase tracking-wide">Target Total Bulanan</p>
+              <p class="mt-0.5 text-[20px] font-extrabold text-ink tabular-nums" x-text="formatRupiah(settings.monthlyBudget)"></p>
+            </div>
+            <span
+              class="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+              :class="monthExpense > settings.monthlyBudget ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-mint-50 text-mint-600')"
+              x-text="monthExpense > settings.monthlyBudget ? 'Melebihi Batas' : (budgetPercent >= 90 ? 'Hampir Habis' : (budgetPercent >= 70 ? 'Hati-hati' : 'Aman'))"
+            ></span>
+          </div>
+
+          <div class="h-3 rounded-full bg-skysoft-100 overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              :class="budgetPercent >= 90 ? 'bg-coral-400' : (budgetPercent >= 70 ? 'bg-amber-400' : 'bg-gradient-to-r from-skysoft-300 to-skysoft-500')"
+              :style="`width: ${budgetPercent}%`"
+            ></div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] tabular-nums">
+            <span class="text-ink-muted">
+              Terpakai: <strong class="text-ink" x-text="formatRupiah(monthExpense)"></strong> (<span x-text="budgetPercent + '%'"></span>)
+            </span>
+            <span
+              class="font-bold"
+              :class="monthlyBudgetRemaining >= 0 ? 'text-mint-600' : 'text-coral-500'"
+              x-text="monthlyBudgetRemaining >= 0 ? 'Sisa ' + formatRupiah(monthlyBudgetRemaining) : 'Lebih ' + formatRupiah(Math.abs(monthlyBudgetRemaining))"
+            ></span>
+          </div>
+
+          <div class="pt-2 border-t border-skysoft-100 flex items-center justify-between text-[11px]">
+            <span class="text-ink-muted">Total alokasi kategori</span>
+            <span
+              class="font-bold tabular-nums"
+              :class="totalAllocatedCategoryBudget > settings.monthlyBudget ? 'text-amber-600' : 'text-ink-soft'"
+              x-text="formatRupiah(totalAllocatedCategoryBudget)"
+            ></span>
+          </div>
+        </div>
+
+        <!-- Per-Category Budgets -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-[13px] font-bold text-ink">Anggaran per Kategori</h3>
+            <span class="text-[11px] text-ink-muted tabular-nums" x-text="activeBudgetCount + ' kategori diatur'"></span>
+          </div>
+
+          <template x-for="item in categoryBudgetItems" :key="item.id">
+            <div class="soft-card rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :style="`background:${item.color}18; color:${item.color}`">
+                    <i :data-lucide="item.icon" class="w-4 h-4"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-[13px] font-bold text-ink truncate" x-text="item.name"></p>
+                    <p class="text-[11px] text-ink-muted tabular-nums" x-show="item.hasBudget">
+                      <span class="font-semibold text-ink-soft" x-text="formatRupiah(item.spent)"></span>
+                      / <span x-text="formatRupiah(item.budget)"></span>
+                    </p>
+                    <p class="text-[11px] text-ink-muted tabular-nums" x-show="!item.hasBudget">
+                      Terpakai <span class="font-semibold text-ink-soft" x-text="formatRupiah(item.spent)"></span> · Belum ada batas
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span
+                    x-show="item.hasBudget"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                    :class="item.isOver ? 'bg-coral-50 text-coral-500' : (item.isWarning ? 'bg-amber-50 text-amber-600' : 'bg-skysoft-100 text-skysoft-600')"
+                    x-text="item.rawPercent + '%'"
+                  ></span>
+                  <button
+                    @click="openCategoryBudgetSheet(item)"
+                    class="px-2.5 py-1 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-skysoft-600 text-[11px] font-bold transition"
+                    x-text="item.hasBudget ? 'Ubah' : 'Atur'"
+                  ></button>
+                </div>
+              </div>
+
+              <div x-show="item.hasBudget" class="space-y-1.5">
+                <div class="h-2 rounded-full bg-skysoft-100 overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all duration-500"
+                    :class="item.isOver || item.rawPercent >= 90 ? 'bg-coral-400' : (item.isWarning ? 'bg-amber-400' : 'bg-skysoft-400')"
+                    :style="`width: ${item.percent}%`"
+                  ></div>
+                </div>
+                <div class="flex items-center justify-between text-[10px] tabular-nums">
+                  <span class="text-ink-muted" x-text="item.isOver ? 'Melebihi anggaran kategori' : 'Sisa anggaran'"></span>
+                  <span
+                    class="font-bold"
+                    :class="item.isOver ? 'text-coral-500' : 'text-mint-600'"
+                    x-text="item.isOver ? '+ ' + formatRupiah(Math.abs(item.remaining)) : formatRupiah(item.remaining)"
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
       <!-- ==================== TAB 4: SETELAN ==================== -->
       <section x-show="tab === 'settings'" x-cloak x-transition.opacity.duration.150ms class="space-y-4">
 
@@ -463,6 +598,19 @@
 
         <!-- Master Data Buttons -->
         <div class="soft-card rounded-2xl divide-y divide-skysoft-100 overflow-hidden">
+          <button @click="tab = 'budget'" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-skysoft-50/70 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="target" class="w-4 h-4"></i>
+              </span>
+              <div class="text-left">
+                <p class="text-[13px] font-bold text-ink">Kelola Anggaran</p>
+                <p class="text-[11px] text-ink-muted" x-text="activeBudgetCount + ' kategori dianggarkan · Target ' + formatCompact(settings.monthlyBudget)"></p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+          </button>
+
           <button @click="walletModalOpen = true; refreshIcons()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-skysoft-50/70 transition">
             <div class="flex items-center gap-3">
               <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
@@ -931,6 +1079,73 @@
         >
           Mengerti, Tutup Panduan
         </button>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: ATUR ANGGARAN ==================== -->
+    <div
+      x-show="budgetSheetOpen"
+      x-cloak
+      class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]"
+      @click.self="budgetSheetOpen = false"
+      x-transition.opacity
+    >
+      <div class="w-full max-w-[440px] bg-white rounded-t-3xl p-5 space-y-4 shadow-2xl">
+        <div class="w-10 h-1 rounded-full bg-skysoft-200 mx-auto"></div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span
+              x-show="budgetEditMode === 'category' && editingBudgetCat"
+              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              :style="editingBudgetCat ? `background:${editingBudgetCat.color}18; color:${editingBudgetCat.color}` : ''"
+            >
+              <i :data-lucide="editingBudgetCat ? editingBudgetCat.icon : 'target'" class="w-4 h-4"></i>
+            </span>
+            <h3 class="text-[15px] font-extrabold text-ink" x-text="budgetEditMode === 'monthly' ? 'Target Anggaran Bulanan' : ('Anggaran ' + (editingBudgetCat?.name || ''))"></h3>
+          </div>
+          <button @click="budgetSheetOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 flex items-center justify-center text-ink-muted">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form @submit.prevent="saveBudgetSheet()" class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Batas Anggaran per Bulan (Rp)</label>
+            <input
+              type="number"
+              inputmode="numeric"
+              min="0"
+              step="1000"
+              x-model="budgetInput"
+              placeholder="Contoh: 1500000"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-skysoft-50 border border-skysoft-200 text-[16px] font-extrabold text-ink tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300"
+            />
+          </div>
+
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" @click="budgetInput = '250000'" class="py-1.5 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-[11px] font-bold text-ink-soft transition">250 rb</button>
+            <button type="button" @click="budgetInput = '500000'" class="py-1.5 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-[11px] font-bold text-ink-soft transition">500 rb</button>
+            <button type="button" @click="budgetInput = '1000000'" class="py-1.5 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-[11px] font-bold text-ink-soft transition">1 jt</button>
+            <button type="button" @click="budgetInput = '2000000'" class="py-1.5 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-[11px] font-bold text-ink-soft transition">2 jt</button>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button
+              x-show="budgetEditMode === 'category' && editingBudgetCat && categoryBudgets[editingBudgetCat.id] > 0"
+              type="button"
+              @click="clearCategoryBudget(editingBudgetCat.id)"
+              class="px-4 py-2.5 rounded-2xl bg-coral-50 text-coral-500 text-[13px] font-bold transition"
+            >
+              Hapus Batas
+            </button>
+            <button
+              type="submit"
+              class="flex-1 py-2.5 rounded-2xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[13px] font-bold transition active:scale-[0.98]"
+            >
+              Simpan Anggaran
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 

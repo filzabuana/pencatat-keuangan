@@ -29,6 +29,13 @@ const DEFAULT_CATEGORIES = [
   { id: 'c-lain-m', name: 'Lainnya', type: 'masuk', icon: 'plus-circle', color: '#60A5FA' }
 ];
 
+const DEFAULT_CATEGORY_BUDGETS = {
+  'c-makan': 1200000,
+  'c-belanja': 1500000,
+  'c-transport': 500000,
+  'c-tagihan': 800000
+};
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -100,7 +107,7 @@ function generateDemoTransactions() {
 function financeApp() {
   return {
     // Navigation & UI
-    tab: 'home', // 'home' | 'history' | 'report' | 'settings'
+    tab: 'home', // 'home' | 'history' | 'report' | 'budget' | 'settings'
     selectedMonth: getMonthKey(new Date()),
     hideBalance: false,
     toastMessage: '',
@@ -111,6 +118,10 @@ function financeApp() {
     editingTxId: null,
     walletModalOpen: false,
     categoryModalOpen: false,
+    budgetSheetOpen: false,
+    budgetEditMode: 'category', // 'category' | 'monthly'
+    editingBudgetCat: null,
+    budgetInput: '',
     guideModalOpen: false,
     copyingCode: false,
 
@@ -136,6 +147,7 @@ function financeApp() {
     // Data
     wallets: [],
     categories: [],
+    categoryBudgets: {},
     transactions: [],
     settings: {
       appName: 'LangitKas',
@@ -247,6 +259,9 @@ function financeApp() {
           const parsed = JSON.parse(raw);
           this.wallets = parsed.wallets?.length ? parsed.wallets : structuredClone(DEFAULT_WALLETS);
           this.categories = parsed.categories?.length ? parsed.categories : structuredClone(DEFAULT_CATEGORIES);
+          this.categoryBudgets = parsed.categoryBudgets && typeof parsed.categoryBudgets === 'object'
+            ? parsed.categoryBudgets
+            : (this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS });
           this.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : (this.isConnected ? [] : generateDemoTransactions());
           this.settings = { ...this.settings, ...(parsed.settings || {}) };
           return;
@@ -256,6 +271,7 @@ function financeApp() {
       }
       this.wallets = structuredClone(DEFAULT_WALLETS);
       this.categories = structuredClone(DEFAULT_CATEGORIES);
+      this.categoryBudgets = this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS };
       this.transactions = this.isConnected ? [] : generateDemoTransactions();
       this.saveToStorage();
     },
@@ -265,6 +281,7 @@ function financeApp() {
       const payload = {
         wallets: this.wallets,
         categories: this.categories,
+        categoryBudgets: this.categoryBudgets,
         transactions: this.transactions,
         settings: this.settings
       };
@@ -564,6 +581,61 @@ function financeApp() {
       const b = Number(this.settings.monthlyBudget) || 0;
       if (b <= 0) return 0;
       return Math.min(100, Math.round((this.monthExpense / b) * 100));
+    },
+
+    get monthlyBudgetRemaining() {
+      return (Number(this.settings.monthlyBudget) || 0) - this.monthExpense;
+    },
+
+    get categoryBudgetItems() {
+      const expenseCats = this.categories.filter((c) => c.type === 'keluar');
+      const spentByCat = {};
+      for (const tx of this.monthlyTransactions) {
+        if (tx.type === 'keluar') {
+          spentByCat[tx.categoryId] = (spentByCat[tx.categoryId] || 0) + Number(tx.amount || 0);
+        }
+      }
+
+      return expenseCats
+        .map((cat) => {
+          const budget = Number(this.categoryBudgets[cat.id]) || 0;
+          const spent = spentByCat[cat.id] || 0;
+          const hasBudget = budget > 0;
+          const rawPercent = hasBudget ? Math.round((spent / budget) * 100) : 0;
+          const percent = Math.min(100, rawPercent);
+          const remaining = budget - spent;
+          return {
+            id: cat.id,
+            name: cat.name,
+            icon: cat.icon,
+            color: cat.color,
+            budget,
+            spent,
+            remaining,
+            rawPercent,
+            percent,
+            hasBudget,
+            isOver: hasBudget && spent > budget,
+            isWarning: hasBudget && rawPercent >= 70 && spent <= budget
+          };
+        })
+        .sort((a, b) => {
+          if (a.hasBudget !== b.hasBudget) return a.hasBudget ? -1 : 1;
+          if (a.hasBudget && b.hasBudget) return b.rawPercent - a.rawPercent;
+          return b.spent - a.spent;
+        });
+    },
+
+    get totalAllocatedCategoryBudget() {
+      return this.categoryBudgetItems.reduce((sum, item) => sum + item.budget, 0);
+    },
+
+    get activeBudgetCount() {
+      return this.categoryBudgetItems.filter((item) => item.hasBudget).length;
+    },
+
+    get overBudgetCount() {
+      return this.categoryBudgetItems.filter((item) => item.isOver).length;
     },
 
     get recentTransactions() {
@@ -933,6 +1005,60 @@ function financeApp() {
       this.pushToSheet('deleteCategory', { id });
     },
 
+    // Budget management
+    openMonthlyBudgetSheet() {
+      this.budgetEditMode = 'monthly';
+      this.editingBudgetCat = null;
+      this.budgetInput = String(Number(this.settings.monthlyBudget) || 0);
+      this.budgetSheetOpen = true;
+      this.refreshIcons();
+    },
+
+    openCategoryBudgetSheet(cat) {
+      this.budgetEditMode = 'category';
+      this.editingBudgetCat = cat;
+      const current = Number(this.categoryBudgets[cat.id]) || 0;
+      this.budgetInput = current > 0 ? String(current) : '';
+      this.budgetSheetOpen = true;
+      this.refreshIcons();
+    },
+
+    saveBudgetSheet() {
+      const amount = Number(String(this.budgetInput).replace(/[^\d]/g, '')) || 0;
+      if (this.budgetEditMode === 'monthly') {
+        this.settings.monthlyBudget = amount;
+        this.budgetSheetOpen = false;
+        this.saveSettings();
+        this.refreshIcons();
+        return;
+      }
+
+      if (!this.editingBudgetCat) return;
+      const catId = this.editingBudgetCat.id;
+      if (amount > 0) {
+        this.categoryBudgets = { ...this.categoryBudgets, [catId]: amount };
+        this.showToast(`Anggaran ${this.editingBudgetCat.name} disimpan`);
+      } else {
+        const next = { ...this.categoryBudgets };
+        delete next[catId];
+        this.categoryBudgets = next;
+        this.showToast(`Batas ${this.editingBudgetCat.name} dihapus`);
+      }
+      this.budgetSheetOpen = false;
+      this.saveToStorage();
+      this.refreshIcons();
+    },
+
+    clearCategoryBudget(catId) {
+      const next = { ...this.categoryBudgets };
+      delete next[catId];
+      this.categoryBudgets = next;
+      this.budgetSheetOpen = false;
+      this.saveToStorage();
+      this.showToast('Batas anggaran kategori dihapus');
+      this.refreshIcons();
+    },
+
     // Settings
     saveSettings() {
       this.settings.monthlyBudget = Number(String(this.settings.monthlyBudget).replace(/[^\d]/g, '')) || 0;
@@ -971,6 +1097,7 @@ function financeApp() {
     resetDemoData() {
       this.wallets = structuredClone(DEFAULT_WALLETS);
       this.categories = structuredClone(DEFAULT_CATEGORIES);
+      this.categoryBudgets = { ...DEFAULT_CATEGORY_BUDGETS };
       this.transactions = generateDemoTransactions();
       this.selectedMonth = getMonthKey(new Date());
       this.saveToStorage();
