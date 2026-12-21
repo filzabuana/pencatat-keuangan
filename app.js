@@ -156,8 +156,21 @@ function financeApp() {
     },
 
     // New wallet / category quick forms
+    walletIconOptions: [
+      { id: 'landmark', label: 'Bank' },
+      { id: 'credit-card', label: 'Kartu' },
+      { id: 'banknote', label: 'Tunai' },
+      { id: 'smartphone', label: 'E-Wallet' },
+      { id: 'wallet', label: 'Dompet' },
+      { id: 'piggy-bank', label: 'Tabungan' },
+      { id: 'coins', label: 'Koin' },
+      { id: 'building-2', label: 'Instansi' }
+    ],
+    walletColorOptions: ['#38BDF8', '#34D399', '#818CF8', '#F59E0B', '#FB7185', '#2DD4BF'],
     newWalletName: '',
     newWalletBalance: '',
+    newWalletIcon: 'landmark',
+    newWalletColor: '#38BDF8',
     newCatName: '',
     newCatType: 'keluar',
     newCatColor: '#38BDF8',
@@ -864,17 +877,17 @@ function financeApp() {
       const name = this.newWalletName.trim();
       if (!name) return;
       const initialBalance = Number(String(this.newWalletBalance).replace(/[^\d]/g, '')) || 0;
-      const palette = ['#38BDF8', '#34D399', '#818CF8', '#F59E0B', '#FB7185', '#2DD4BF'];
       const wallet = {
         id: `w-${Date.now()}`,
         name,
         initialBalance,
-        icon: 'wallet',
-        color: palette[this.wallets.length % palette.length]
+        icon: this.newWalletIcon || 'wallet',
+        color: this.newWalletColor || '#38BDF8'
       };
       this.wallets.push(wallet);
       this.newWalletName = '';
       this.newWalletBalance = '';
+      this.newWalletIcon = 'landmark';
       this.saveToStorage();
       this.showToast('Dompet ditambahkan');
       this.refreshIcons();

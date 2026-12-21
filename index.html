@@ -750,7 +750,7 @@
         </div>
 
         <div class="space-y-2">
-          <template x-for="w in wallets" :key="w.id">
+          <template x-for="w in wallets" :key="w.id + '-' + w.icon + '-' + w.color">
             <div class="flex items-center justify-between p-3 rounded-2xl bg-skysoft-50 border border-skysoft-100">
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl text-white flex items-center justify-center" :style="`background:${w.color}`">
@@ -768,11 +768,50 @@
           </template>
         </div>
 
-        <form @submit.prevent="addWallet()" class="pt-2 border-t border-skysoft-100 space-y-2.5">
+        <form @submit.prevent="addWallet()" class="pt-2 border-t border-skysoft-100 space-y-3">
           <p class="text-[12px] font-bold text-ink">Tambah Dompet Baru</p>
-          <input type="text" x-model="newWalletName" placeholder="Nama (mis: Mandiri, OVO)" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+          <input type="text" x-model="newWalletName" placeholder="Nama (mis: BCA, Mandiri, OVO)" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
           <input type="number" x-model="newWalletBalance" placeholder="Saldo awal (Rp)" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 text-white text-[13px] font-bold">Tambah Dompet</button>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1.5">Pilih Ikon</label>
+            <div class="grid grid-cols-4 gap-2">
+              <template x-for="opt in walletIconOptions" :key="opt.id">
+                <button
+                  type="button"
+                  @click="newWalletIcon = opt.id"
+                  class="p-2 rounded-xl border flex flex-col items-center gap-1 transition"
+                  :class="newWalletIcon === opt.id ? 'bg-skysoft-100 border-skysoft-400 text-ink shadow-sm' : 'bg-white border-skysoft-100 text-ink-soft hover:bg-skysoft-50'"
+                >
+                  <span
+                    class="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+                    :style="`background:${newWalletIcon === opt.id ? newWalletColor : '#94A3B8'}`"
+                  >
+                    <i :data-lucide="opt.id" class="w-3.5 h-3.5"></i>
+                  </span>
+                  <span class="text-[10px] font-semibold leading-none" x-text="opt.label"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1.5">Pilih Warna</label>
+            <div class="flex items-center gap-2">
+              <template x-for="col in walletColorOptions" :key="col">
+                <button
+                  type="button"
+                  @click="newWalletColor = col"
+                  class="w-7 h-7 rounded-full transition flex items-center justify-center"
+                  :style="`background:${col}`"
+                  :class="newWalletColor === col ? 'ring-2 ring-offset-2 ring-ink scale-105' : 'opacity-80 hover:opacity-100'"
+                  :aria-label="'Pilih warna ' + col"
+                ></button>
+              </template>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[13px] font-bold transition">Tambah Dompet</button>
         </form>
       </div>
     </div>
