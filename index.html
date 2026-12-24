@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS (compiled local build) -->
-  <link rel="stylesheet" href="./dist/tailwind.css?v=20261224-2" />
+  <link rel="stylesheet" href="./dist/tailwind.css?v=20261224-3" />
 
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -28,10 +28,10 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./styles.css?v=20261224-2" />
+  <link rel="stylesheet" href="./styles.css?v=20261224-3" />
 
   <!-- App Logic & Alpine.js -->
-  <script src="./app.js?v=20261224-2"></script>
+  <script src="./app.js?v=20261224-3"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="antialiased">
@@ -169,11 +169,12 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <p class="text-[12px] font-bold text-ink">Anggaran Bulan Ini</p>
+                <span x-show="isCustomMonthlyBudget" x-cloak class="px-1.5 py-0.5 rounded-full bg-skysoft-100 text-skysoft-600 text-[9px] font-bold">Khusus</span>
                 <span x-show="overBudgetCount > 0" x-cloak class="px-1.5 py-0.5 rounded-full bg-coral-50 text-coral-500 text-[9px] font-bold" x-text="overBudgetCount + ' lewat batas'"></span>
               </div>
               <p class="text-[11px] text-ink-muted tabular-nums mt-0.5">
                 Terpakai <span class="font-semibold text-ink-soft" x-text="hideBalance ? '•••' : formatRupiah(monthExpense)"></span>
-                dari <span x-text="formatRupiah(settings.monthlyBudget)"></span>
+                dari <span x-text="formatRupiah(activeMonthlyBudget)"></span>
               </p>
             </div>
             <div class="flex items-center gap-1.5">
@@ -518,13 +519,20 @@
         <div class="soft-card rounded-2xl p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <p class="text-[11px] font-semibold text-ink-muted uppercase tracking-wide">Target Total Bulanan</p>
-              <p class="mt-0.5 text-[20px] font-extrabold text-ink tabular-nums" x-text="formatRupiah(settings.monthlyBudget)"></p>
+              <div class="flex items-center gap-1.5">
+                <p class="text-[11px] font-semibold text-ink-muted uppercase tracking-wide" x-text="'Target ' + formatMonthLabel(selectedMonth)"></p>
+                <span
+                  class="px-1.5 py-0.5 rounded-md text-[9px] font-bold"
+                  :class="isCustomMonthlyBudget ? 'bg-skysoft-100 text-skysoft-600' : 'bg-slate-100 text-ink-muted'"
+                  x-text="isCustomMonthlyBudget ? 'Khusus Bulan Ini' : 'Default'"
+                ></span>
+              </div>
+              <p class="mt-0.5 text-[20px] font-extrabold text-ink tabular-nums" x-text="formatRupiah(activeMonthlyBudget)"></p>
             </div>
             <span
               class="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
-              :class="monthExpense > settings.monthlyBudget ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-mint-50 text-mint-600')"
-              x-text="monthExpense > settings.monthlyBudget ? 'Melebihi Batas' : (budgetPercent >= 90 ? 'Hampir Habis' : (budgetPercent >= 70 ? 'Hati-hati' : 'Aman'))"
+              :class="monthExpense > activeMonthlyBudget ? 'bg-coral-50 text-coral-500' : (budgetPercent >= 70 ? 'bg-amber-50 text-amber-600' : 'bg-mint-50 text-mint-600')"
+              x-text="monthExpense > activeMonthlyBudget ? 'Melebihi Batas' : (budgetPercent >= 90 ? 'Hampir Habis' : (budgetPercent >= 70 ? 'Hati-hati' : 'Aman'))"
             ></span>
           </div>
 
@@ -551,7 +559,7 @@
             <span class="text-ink-muted">Total alokasi kategori</span>
             <span
               class="font-bold tabular-nums"
-              :class="totalAllocatedCategoryBudget > settings.monthlyBudget ? 'text-amber-600' : 'text-ink-soft'"
+              :class="totalAllocatedCategoryBudget > activeMonthlyBudget ? 'text-amber-600' : 'text-ink-soft'"
               x-text="formatRupiah(totalAllocatedCategoryBudget)"
             ></span>
           </div>
@@ -710,8 +718,9 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Target Anggaran Bulanan (Rp)</label>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Target Anggaran Default per Bulan (Rp)</label>
             <input type="number" x-model="settings.monthlyBudget" class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] text-ink tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            <p class="mt-1 text-[10px] text-ink-muted">Dipakai untuk bulan yang belum diatur target khususnya.</p>
           </div>
 
           <button @click="saveSettings()" class="w-full py-2.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[13px] font-bold transition active:scale-[0.98]">
@@ -1336,7 +1345,7 @@
             >
               <i :data-lucide="editingBudgetCat ? editingBudgetCat.icon : 'target'" class="w-4 h-4"></i>
             </span>
-            <h3 class="text-[15px] font-extrabold text-ink" x-text="budgetEditMode === 'monthly' ? 'Target Anggaran Bulanan' : ('Anggaran ' + (editingBudgetCat?.name || ''))"></h3>
+            <h3 class="text-[15px] font-extrabold text-ink" x-text="budgetEditMode === 'monthly' ? ('Target ' + formatMonthLabel(selectedMonth)) : ('Anggaran ' + (editingBudgetCat?.name || ''))"></h3>
           </div>
           <button @click="budgetSheetOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 flex items-center justify-center text-ink-muted">
             <i data-lucide="x" class="w-4 h-4"></i>
@@ -1345,7 +1354,7 @@
 
         <form @submit.prevent="saveBudgetSheet()" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-semibold text-ink-muted mb-1">Batas Anggaran per Bulan (Rp)</label>
+            <label class="block text-[11px] font-semibold text-ink-muted mb-1" x-text="budgetEditMode === 'monthly' ? ('Batas Anggaran Khusus ' + formatMonthLabel(selectedMonth) + ' (Rp)') : 'Batas Anggaran per Bulan (Rp)'"></label>
             <input
               type="number"
               inputmode="numeric"
@@ -1364,7 +1373,20 @@
             <button type="button" @click="budgetInput = '2000000'" class="py-1.5 rounded-xl bg-skysoft-50 hover:bg-skysoft-100 text-[11px] font-bold text-ink-soft transition">2 jt</button>
           </div>
 
+          <label x-show="budgetEditMode === 'monthly'" class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" x-model="budgetApplyAsDefault" class="rounded border-skysoft-300 text-skysoft-500 focus:ring-skysoft-400" />
+            <span class="text-[11px] text-ink-soft">Jadikan juga target default untuk bulan lainnya</span>
+          </label>
+
           <div class="flex gap-2 pt-1">
+            <button
+              x-show="budgetEditMode === 'monthly' && isCustomMonthlyBudget"
+              type="button"
+              @click="clearMonthlyBudgetOverride()"
+              class="px-4 py-2.5 rounded-2xl bg-skysoft-50 text-ink-soft text-[12px] font-bold transition"
+            >
+              Pakai Default
+            </button>
             <button
               x-show="budgetEditMode === 'category' && editingBudgetCat && categoryBudgets[editingBudgetCat.id] > 0"
               type="button"

@@ -128,6 +128,7 @@ function financeApp() {
     budgetEditMode: 'category', // 'category' | 'monthly'
     editingBudgetCat: null,
     budgetInput: '',
+    budgetApplyAsDefault: false,
     recurringModalOpen: false,
     guideModalOpen: false,
     copyingCode: false,
@@ -155,6 +156,7 @@ function financeApp() {
     wallets: [],
     categories: [],
     categoryBudgets: {},
+    monthlyBudgets: {},
     transactions: [],
     recurring: [],
     settings: {
@@ -284,6 +286,9 @@ function financeApp() {
           this.categoryBudgets = parsed.categoryBudgets && typeof parsed.categoryBudgets === 'object'
             ? parsed.categoryBudgets
             : (this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS });
+          this.monthlyBudgets = parsed.monthlyBudgets && typeof parsed.monthlyBudgets === 'object'
+            ? parsed.monthlyBudgets
+            : {};
           this.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : (this.isConnected ? [] : generateDemoTransactions());
           this.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : (this.isConnected ? [] : structuredClone(DEFAULT_RECURRING));
           this.settings = { ...this.settings, ...(parsed.settings || {}) };
@@ -295,6 +300,7 @@ function financeApp() {
       this.wallets = structuredClone(DEFAULT_WALLETS);
       this.categories = structuredClone(DEFAULT_CATEGORIES);
       this.categoryBudgets = this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS };
+      this.monthlyBudgets = {};
       this.transactions = this.isConnected ? [] : generateDemoTransactions();
       this.recurring = this.isConnected ? [] : structuredClone(DEFAULT_RECURRING);
       this.saveToStorage();
@@ -306,6 +312,7 @@ function financeApp() {
         wallets: this.wallets,
         categories: this.categories,
         categoryBudgets: this.categoryBudgets,
+        monthlyBudgets: this.monthlyBudgets,
         transactions: this.transactions,
         recurring: this.recurring,
         settings: this.settings
@@ -361,6 +368,9 @@ function financeApp() {
           this.settings.appName = data.settings.appName || this.settings.appName;
           this.settings.greetingName = data.settings.greetingName || this.settings.greetingName;
           this.settings.monthlyBudget = Number(data.settings.monthlyBudget) || this.settings.monthlyBudget;
+          if (data.settings.monthlyBudgets && typeof data.settings.monthlyBudgets === 'object') {
+            this.monthlyBudgets = data.settings.monthlyBudgets;
+          }
         }
         this.settings.lastSync = data.syncedAt || new Date().toISOString();
         this.saveToStorage();
@@ -606,14 +616,23 @@ function financeApp() {
       return this.monthIncome - this.monthExpense;
     },
 
+    get isCustomMonthlyBudget() {
+      return Number(this.monthlyBudgets[this.selectedMonth]) > 0;
+    },
+
+    get activeMonthlyBudget() {
+      const custom = Number(this.monthlyBudgets[this.selectedMonth]) || 0;
+      return custom > 0 ? custom : (Number(this.settings.monthlyBudget) || 0);
+    },
+
     get budgetPercent() {
-      const b = Number(this.settings.monthlyBudget) || 0;
+      const b = this.activeMonthlyBudget;
       if (b <= 0) return 0;
       return Math.min(100, Math.round((this.monthExpense / b) * 100));
     },
 
     get monthlyBudgetRemaining() {
-      return (Number(this.settings.monthlyBudget) || 0) - this.monthExpense;
+      return this.activeMonthlyBudget - this.monthExpense;
     },
 
     get categoryBudgetItems() {
@@ -1049,7 +1068,8 @@ function financeApp() {
     openMonthlyBudgetSheet() {
       this.budgetEditMode = 'monthly';
       this.editingBudgetCat = null;
-      this.budgetInput = String(Number(this.settings.monthlyBudget) || 0);
+      this.budgetInput = String(this.activeMonthlyBudget || 0);
+      this.budgetApplyAsDefault = false;
       this.budgetSheetOpen = true;
       this.refreshIcons();
     },
@@ -1066,9 +1086,15 @@ function financeApp() {
     saveBudgetSheet() {
       const amount = Number(String(this.budgetInput).replace(/[^\d]/g, '')) || 0;
       if (this.budgetEditMode === 'monthly') {
-        this.settings.monthlyBudget = amount;
+        if (amount > 0) {
+          this.monthlyBudgets = { ...this.monthlyBudgets, [this.selectedMonth]: amount };
+        }
+        if (this.budgetApplyAsDefault) {
+          this.settings.monthlyBudget = amount;
+        }
         this.budgetSheetOpen = false;
         this.saveSettings();
+        this.showToast(`Target ${this.formatMonthLabel(this.selectedMonth)} disimpan`);
         this.refreshIcons();
         return;
       }
@@ -1086,6 +1112,16 @@ function financeApp() {
       }
       this.budgetSheetOpen = false;
       this.saveToStorage();
+      this.refreshIcons();
+    },
+
+    clearMonthlyBudgetOverride() {
+      const next = { ...this.monthlyBudgets };
+      delete next[this.selectedMonth];
+      this.monthlyBudgets = next;
+      this.budgetSheetOpen = false;
+      this.saveSettings();
+      this.showToast(`Kembali ke target default untuk ${this.formatMonthLabel(this.selectedMonth)}`);
       this.refreshIcons();
     },
 
@@ -1334,7 +1370,8 @@ function financeApp() {
       this.pushToSheet('saveSettings', {
         appName: this.settings.appName,
         greetingName: this.settings.greetingName,
-        monthlyBudget: this.settings.monthlyBudget
+        monthlyBudget: this.settings.monthlyBudget,
+        monthlyBudgets: this.monthlyBudgets
       });
     },
 

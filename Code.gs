@@ -208,6 +208,16 @@ function readAllData() {
     });
   }
 
+  let monthlyBudgets = {};
+  if (settings.monthlyBudgets) {
+    try {
+      const parsed = JSON.parse(settings.monthlyBudgets);
+      if (parsed && typeof parsed === 'object') monthlyBudgets = parsed;
+    } catch (e) {
+      monthlyBudgets = {};
+    }
+  }
+
   return {
     transactions,
     wallets,
@@ -216,7 +226,8 @@ function readAllData() {
     settings: {
       appName: settings.appName || 'LangitKas',
       greetingName: settings.greetingName || 'Keluarga',
-      monthlyBudget: Number(settings.monthlyBudget) || 5000000
+      monthlyBudget: Number(settings.monthlyBudget) || 5000000,
+      monthlyBudgets
     },
     syncedAt: new Date().toISOString()
   };
@@ -255,10 +266,11 @@ function deleteRowById(sheet, id) {
 
 function saveSettingsMap(settingsObj) {
   const sheet = getSheet(SHEETS.SETTINGS);
-  const allowedKeys = ['appName', 'greetingName', 'monthlyBudget'];
+  const allowedKeys = ['appName', 'greetingName', 'monthlyBudget', 'monthlyBudgets'];
   allowedKeys.forEach((key) => {
     if (settingsObj[key] !== undefined) {
-      upsertRow(sheet, key, [key, String(settingsObj[key])]);
+      const val = typeof settingsObj[key] === 'object' ? JSON.stringify(settingsObj[key]) : String(settingsObj[key]);
+      upsertRow(sheet, key, [key, val]);
     }
   });
 }
