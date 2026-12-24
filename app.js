@@ -625,9 +625,17 @@ function financeApp() {
         }
       }
 
+      const recurringByCat = {};
+      for (const r of this.recurringPlanForMonth) {
+        recurringByCat[r.categoryId] = (recurringByCat[r.categoryId] || 0) + Number(r.amount || 0);
+      }
+
       return expenseCats
         .map((cat) => {
-          const budget = Number(this.categoryBudgets[cat.id]) || 0;
+          const manualBudget = Number(this.categoryBudgets[cat.id]) || 0;
+          const recurringTotal = recurringByCat[cat.id] || 0;
+          const budget = Math.max(manualBudget, recurringTotal);
+          const isAutoFromRecurring = manualBudget === 0 && recurringTotal > 0;
           const spent = spentByCat[cat.id] || 0;
           const hasBudget = budget > 0;
           const rawPercent = hasBudget ? Math.round((spent / budget) * 100) : 0;
@@ -639,6 +647,9 @@ function financeApp() {
             icon: cat.icon,
             color: cat.color,
             budget,
+            manualBudget,
+            recurringTotal,
+            isAutoFromRecurring,
             spent,
             remaining,
             rawPercent,
