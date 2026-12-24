@@ -36,6 +36,12 @@ const DEFAULT_CATEGORY_BUDGETS = {
   'c-tagihan': 800000
 };
 
+const DEFAULT_RECURRING = [
+  { id: 'r-kos', name: 'Kos Bulanan', amount: 1500000, categoryId: 'c-rumah', walletId: 'w-bca', dueDay: 1, autoPost: true, active: true },
+  { id: 'r-adobe', name: 'Langganan Adobe', amount: 159000, categoryId: 'c-tagihan', walletId: 'w-bca', dueDay: 15, autoPost: true, active: true },
+  { id: 'r-gplay', name: 'Google Play', amount: 35000, categoryId: 'c-hiburan', walletId: 'w-gopay', dueDay: 28, autoPost: true, active: true }
+];
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -122,6 +128,7 @@ function financeApp() {
     budgetEditMode: 'category', // 'category' | 'monthly'
     editingBudgetCat: null,
     budgetInput: '',
+    recurringModalOpen: false,
     guideModalOpen: false,
     copyingCode: false,
 
@@ -149,6 +156,7 @@ function financeApp() {
     categories: [],
     categoryBudgets: {},
     transactions: [],
+    recurring: [],
     settings: {
       appName: 'LangitKas',
       greetingName: 'Keluarga',
@@ -187,6 +195,18 @@ function financeApp() {
     newCatType: 'keluar',
     newCatColor: '#38BDF8',
 
+    // Recurring form
+    editingRecurringId: null,
+    recurringForm: {
+      name: '',
+      amount: '',
+      categoryId: 'c-tagihan',
+      walletId: 'w-bca',
+      dueDay: 1,
+      autoPost: true,
+      active: true
+    },
+
     init() {
       this.loadConfig();
       this.loadFromStorage();
@@ -194,6 +214,8 @@ function financeApp() {
 
       if (this.isConnected) {
         this.syncFromSheet(true);
+      } else {
+        this.processAutoRecurring(false);
       }
 
       this.$watch('tab', (value) => {
@@ -263,6 +285,7 @@ function financeApp() {
             ? parsed.categoryBudgets
             : (this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS });
           this.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : (this.isConnected ? [] : generateDemoTransactions());
+          this.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : (this.isConnected ? [] : structuredClone(DEFAULT_RECURRING));
           this.settings = { ...this.settings, ...(parsed.settings || {}) };
           return;
         }
@@ -273,6 +296,7 @@ function financeApp() {
       this.categories = structuredClone(DEFAULT_CATEGORIES);
       this.categoryBudgets = this.isConnected ? {} : { ...DEFAULT_CATEGORY_BUDGETS };
       this.transactions = this.isConnected ? [] : generateDemoTransactions();
+      this.recurring = this.isConnected ? [] : structuredClone(DEFAULT_RECURRING);
       this.saveToStorage();
     },
 
@@ -283,6 +307,7 @@ function financeApp() {
         categories: this.categories,
         categoryBudgets: this.categoryBudgets,
         transactions: this.transactions,
+        recurring: this.recurring,
         settings: this.settings
       };
       localStorage.setItem(targetKey, JSON.stringify(payload));
@@ -331,6 +356,7 @@ function financeApp() {
           this.categories = data.categories;
         }
         this.transactions = Array.isArray(data.transactions) ? data.transactions : [];
+        this.recurring = Array.isArray(data.recurring) ? data.recurring : [];
         if (data.settings) {
           this.settings.appName = data.settings.appName || this.settings.appName;
           this.settings.greetingName = data.settings.greetingName || this.settings.greetingName;
@@ -339,6 +365,9 @@ function financeApp() {
         this.settings.lastSync = data.syncedAt || new Date().toISOString();
         this.saveToStorage();
         this.syncStatusText = 'Tersinkron';
+
+        // Cek & catat otomatis pengeluaran rutin yang sudah jatuh tempo bulan ini
+        await this.processAutoRecurring(true);
 
         if (!silent) this.showToast('Data berhasil disinkronkan!');
         this.refreshIcons();
@@ -1059,6 +1088,233 @@ function financeApp() {
       this.refreshIcons();
     },
 
+    // ==================== PENGELUARAN RUTIN BULANAN ====================
+    getDueDateForMonth(dueDay, monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const maxDay = new Date(y, m, 0).getDate();
+      const clampedDay = Math.min(Math.max(1, Number(dueDay) || 1), maxDay);
+      return `${y}-${pad2(m)}-${pad2(clampedDay)}`;
+    },
+
+    getRecurringTxId(recId, monthKey) {
+      return `rec-${recId}-${monthKey}`;
+    },
+
+    isRecurringPaidInMonth(recId, monthKey) {
+      const txId = this.getRecurringTxId(recId, monthKey);
+      return this.transactions.some((t) => t.id === txId);
+    },
+
+    get recurringPlanForMonth() {
+      const today = new Date();
+      const currentMonthKey = getMonthKey(today);
+      const todayDay = today.getDate();
+
+      return this.recurring
+        .filter((r) => r.active !== false)
+        .slice()
+        .sort((a, b) => (Number(a.dueDay) || 1) - (Number(b.dueDay) || 1))
+        .map((item) => {
+          const dueDate = this.getDueDateForMonth(item.dueDay, this.selectedMonth);
+          const actualDay = Number(dueDate.split('-')[2]);
+          const isPaid = this.isRecurringPaidInMonth(item.id, this.selectedMonth);
+          const isPastMonth = this.selectedMonth < currentMonthKey;
+          const isDueOrPast = isPastMonth || (this.selectedMonth === currentMonthKey && actualDay <= todayDay);
+          return {
+            ...item,
+            dueDate,
+            actualDay,
+            isPaid,
+            isDueOrPast
+          };
+        });
+    },
+
+    get recurringMonthTotal() {
+      return this.recurringPlanForMonth.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    },
+
+    get recurringPaidCount() {
+      return this.recurringPlanForMonth.filter((r) => r.isPaid).length;
+    },
+
+    get recurringActiveCount() {
+      return this.recurring.filter((r) => r.active !== false).length;
+    },
+
+    async processAutoRecurring(syncRemote = false) {
+      const today = new Date();
+      const currentMonthKey = getMonthKey(today);
+      const todayDay = today.getDate();
+      const createdTxs = [];
+
+      for (const item of this.recurring) {
+        if (item.active === false || item.autoPost === false) continue;
+        const dueDate = this.getDueDateForMonth(item.dueDay, currentMonthKey);
+        const actualDay = Number(dueDate.split('-')[2]);
+        if (actualDay > todayDay) continue;
+
+        const txId = this.getRecurringTxId(item.id, currentMonthKey);
+        if (this.transactions.some((t) => t.id === txId)) continue;
+
+        const txPayload = {
+          id: txId,
+          type: 'keluar',
+          amount: Number(item.amount) || 0,
+          date: dueDate,
+          categoryId: item.categoryId || this.expenseCategories[0]?.id || '',
+          walletId: item.walletId || this.wallets[0]?.id || '',
+          toWalletId: '',
+          note: `${item.name} (Rutin tgl ${item.dueDay})`
+        };
+        this.transactions.unshift(txPayload);
+        createdTxs.push(txPayload);
+      }
+
+      if (createdTxs.length > 0) {
+        this.saveToStorage();
+        this.refreshIcons();
+        if (this.tab === 'report') {
+          this.$nextTick(() => this.renderCharts());
+        }
+        this.showToast(`${createdTxs.length} pengeluaran rutin otomatis dicatat`);
+        if (syncRemote && this.isConnected) {
+          for (const tx of createdTxs) {
+            await this.pushToSheet('saveTx', tx);
+          }
+        }
+      }
+    },
+
+    recordRecurringNow(item, monthKey = this.selectedMonth) {
+      const txId = this.getRecurringTxId(item.id, monthKey);
+      if (this.transactions.some((t) => t.id === txId)) {
+        this.showToast('Sudah tercatat di bulan ini');
+        return;
+      }
+      const dueDate = this.getDueDateForMonth(item.dueDay, monthKey);
+      const txPayload = {
+        id: txId,
+        type: 'keluar',
+        amount: Number(item.amount) || 0,
+        date: dueDate,
+        categoryId: item.categoryId || this.expenseCategories[0]?.id || '',
+        walletId: item.walletId || this.wallets[0]?.id || '',
+        toWalletId: '',
+        note: `${item.name} (Rutin tgl ${item.dueDay})`
+      };
+      this.transactions.unshift(txPayload);
+      this.saveToStorage();
+      this.showToast(`${item.name} dicatat!`);
+      this.refreshIcons();
+      if (this.tab === 'report') {
+        this.$nextTick(() => this.renderCharts());
+      }
+      this.pushToSheet('saveTx', txPayload);
+    },
+
+    get expenseCategories() {
+      return this.categories.filter((c) => c.type === 'keluar');
+    },
+
+    openRecurringModal() {
+      this.resetRecurringForm();
+      this.recurringModalOpen = true;
+      this.refreshIcons();
+    },
+
+    resetRecurringForm() {
+      this.editingRecurringId = null;
+      this.recurringForm = {
+        name: '',
+        amount: '',
+        categoryId: this.expenseCategories[0]?.id || 'c-tagihan',
+        walletId: this.wallets[0]?.id || '',
+        dueDay: 1,
+        autoPost: true,
+        active: true
+      };
+    },
+
+    editRecurring(item) {
+      this.editingRecurringId = item.id;
+      this.recurringForm = {
+        name: item.name || '',
+        amount: String(item.amount || ''),
+        categoryId: item.categoryId || this.expenseCategories[0]?.id || '',
+        walletId: item.walletId || this.wallets[0]?.id || '',
+        dueDay: Number(item.dueDay) || 1,
+        autoPost: item.autoPost !== false,
+        active: item.active !== false
+      };
+      this.refreshIcons();
+    },
+
+    saveRecurring() {
+      const name = this.recurringForm.name.trim();
+      const amount = Number(String(this.recurringForm.amount).replace(/[^\d]/g, ''));
+      const dueDay = Math.min(31, Math.max(1, Number(this.recurringForm.dueDay) || 1));
+
+      if (!name) {
+        this.showToast('Masukkan nama pengeluaran rutin');
+        return;
+      }
+      if (!amount || amount <= 0) {
+        this.showToast('Masukkan nominal yang valid');
+        return;
+      }
+      if (!this.recurringForm.walletId) {
+        this.showToast('Pilih dompet penarikan');
+        return;
+      }
+
+      const payload = {
+        id: this.editingRecurringId || `r-${Date.now()}`,
+        name,
+        amount,
+        categoryId: this.recurringForm.categoryId || this.expenseCategories[0]?.id || '',
+        walletId: this.recurringForm.walletId,
+        dueDay,
+        autoPost: Boolean(this.recurringForm.autoPost),
+        active: Boolean(this.recurringForm.active)
+      };
+
+      if (this.editingRecurringId) {
+        const idx = this.recurring.findIndex((r) => r.id === this.editingRecurringId);
+        if (idx !== -1) this.recurring[idx] = payload;
+        this.showToast('Rencana rutin diperbarui');
+      } else {
+        this.recurring.push(payload);
+        this.showToast('Rencana rutin ditambahkan');
+      }
+
+      this.saveToStorage();
+      this.pushToSheet('saveRecurring', payload);
+      this.resetRecurringForm();
+      this.processAutoRecurring(true);
+      this.refreshIcons();
+    },
+
+    toggleRecurringActive(item) {
+      const idx = this.recurring.findIndex((r) => r.id === item.id);
+      if (idx === -1) return;
+      const updated = { ...this.recurring[idx], active: this.recurring[idx].active === false };
+      this.recurring[idx] = updated;
+      this.saveToStorage();
+      this.pushToSheet('saveRecurring', updated);
+      this.showToast(updated.active ? `${updated.name} diaktifkan` : `${updated.name} dijeda`);
+      this.refreshIcons();
+    },
+
+    deleteRecurring(id) {
+      this.recurring = this.recurring.filter((r) => r.id !== id);
+      if (this.editingRecurringId === id) this.resetRecurringForm();
+      this.saveToStorage();
+      this.pushToSheet('deleteRecurring', { id });
+      this.showToast('Rencana rutin dihapus');
+      this.refreshIcons();
+    },
+
     // Settings
     saveSettings() {
       this.settings.monthlyBudget = Number(String(this.settings.monthlyBudget).replace(/[^\d]/g, '')) || 0;
@@ -1099,8 +1355,10 @@ function financeApp() {
       this.categories = structuredClone(DEFAULT_CATEGORIES);
       this.categoryBudgets = { ...DEFAULT_CATEGORY_BUDGETS };
       this.transactions = generateDemoTransactions();
+      this.recurring = structuredClone(DEFAULT_RECURRING);
       this.selectedMonth = getMonthKey(new Date());
       this.saveToStorage();
+      this.processAutoRecurring(false);
       this.showToast('Data demo direset');
       this.refreshIcons();
       if (this.tab === 'report') {

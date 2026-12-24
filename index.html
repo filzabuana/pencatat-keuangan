@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS (compiled local build) -->
-  <link rel="stylesheet" href="./dist/tailwind.css?v=20261221-1" />
+  <link rel="stylesheet" href="./dist/tailwind.css?v=20261224-1" />
 
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -28,10 +28,10 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./styles.css?v=20261221-1" />
+  <link rel="stylesheet" href="./styles.css?v=20261224-1" />
 
   <!-- App Logic & Alpine.js -->
-  <script src="./app.js?v=20261221-1"></script>
+  <script src="./app.js?v=20261224-1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body class="antialiased">
@@ -191,6 +191,61 @@
               :class="budgetPercent >= 90 ? 'bg-coral-400' : (budgetPercent >= 70 ? 'bg-amber-400' : 'bg-gradient-to-r from-skysoft-300 to-skysoft-500')"
               :style="`width: ${budgetPercent}%`"
             ></div>
+          </div>
+        </div>
+
+        <!-- Rencana Pengeluaran Rutin Bulanan -->
+        <div class="soft-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-skysoft-500"></i>
+                <h2 class="text-[13px] font-bold text-ink">Rencana Rutin Bulan Ini</h2>
+              </div>
+              <p class="text-[11px] text-ink-muted tabular-nums mt-0.5" x-show="recurringPlanForMonth.length > 0">
+                Total <span class="font-semibold text-ink-soft" x-text="hideBalance ? '•••' : formatRupiah(recurringMonthTotal)"></span>
+                • <span x-text="`${recurringPaidCount}/${recurringPlanForMonth.length} tercatat`"></span>
+              </p>
+            </div>
+            <button @click="openRecurringModal()" class="text-[11px] font-semibold text-skysoft-600 hover:underline shrink-0">Kelola</button>
+          </div>
+
+          <div x-show="recurringPlanForMonth.length === 0" class="rounded-xl bg-skysoft-50 border border-skysoft-100 px-3 py-3 text-center">
+            <p class="text-[11px] text-ink-muted">Belum ada jadwal rutin (kos, Adobe, Google Play, dll).</p>
+            <button @click="openRecurringModal()" class="mt-1.5 text-[11px] font-bold text-skysoft-600 hover:underline">+ Tambah Jadwal Rutin</button>
+          </div>
+
+          <div x-show="recurringPlanForMonth.length > 0" class="space-y-2">
+            <template x-for="item in recurringPlanForMonth" :key="item.id + '-' + selectedMonth + '-' + (item.isPaid ? '1' : '0')">
+              <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-skysoft-50/80 border border-skysoft-100">
+                <div class="w-10 h-10 rounded-xl bg-white border border-skysoft-200 flex flex-col items-center justify-center shrink-0 leading-none">
+                  <span class="text-[9px] font-bold text-ink-muted uppercase">Tgl</span>
+                  <span class="text-[14px] font-extrabold text-skysoft-600 tabular-nums" x-text="item.actualDay"></span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[12px] font-bold text-ink truncate" x-text="item.name"></p>
+                  <p class="text-[10px] text-ink-muted truncate mt-0.5">
+                    <span x-text="getWallet(item.walletId).name"></span>
+                    <span> • </span>
+                    <span class="tabular-nums font-semibold text-ink-soft" x-text="hideBalance ? 'Rp ••••' : formatRupiah(item.amount)"></span>
+                  </p>
+                </div>
+                <template x-if="item.isPaid">
+                  <span class="px-2 py-1 rounded-lg bg-mint-50 text-mint-600 text-[10px] font-bold shrink-0 flex items-center gap-1">
+                    <i data-lucide="check" class="w-3 h-3"></i>
+                    Tercatat
+                  </span>
+                </template>
+                <template x-if="!item.isPaid">
+                  <button
+                    @click="recordRecurringNow(item, selectedMonth)"
+                    class="px-2.5 py-1.5 rounded-lg bg-skysoft-500 hover:bg-skysoft-600 text-white text-[10px] font-bold shrink-0 active:scale-95 transition"
+                  >
+                    Catat
+                  </button>
+                </template>
+              </div>
+            </template>
           </div>
         </div>
 
@@ -636,6 +691,19 @@
             </div>
             <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
           </button>
+
+          <button @click="openRecurringModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-skysoft-50/70 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-xl bg-skysoft-100 text-skysoft-600 flex items-center justify-center">
+                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+              </span>
+              <div class="text-left">
+                <p class="text-[13px] font-bold text-ink">Pengeluaran Rutin Bulanan</p>
+                <p class="text-[11px] text-ink-muted" x-text="recurringActiveCount + ' jadwal aktif (kos, langganan, dll)'"></p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+          </button>
         </div>
 
         <!-- Google Sheets / Apps Script Connection -->
@@ -1004,6 +1072,105 @@
             <input type="color" x-model="newCatColor" class="w-full h-[38px] rounded-xl bg-skysoft-50 border border-skysoft-200 p-1 cursor-pointer" />
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 text-white text-[13px] font-bold">Tambah Kategori</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: PENGELUARAN RUTIN BULANAN ==================== -->
+    <div x-show="recurringModalOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px]" @click.self="recurringModalOpen = false">
+      <div class="w-full max-w-[440px] bg-white rounded-t-[28px] max-h-[88dvh] overflow-y-auto sheet-content p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-[16px] font-extrabold text-ink">Pengeluaran Rutin</h3>
+            <p class="text-[11px] text-ink-muted">Otomatis masuk rencana &amp; transaksi tiap bulan</p>
+          </div>
+          <button @click="recurringModalOpen = false" class="w-8 h-8 rounded-full bg-skysoft-50 text-ink-soft flex items-center justify-center">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Daftar Jadwal Rutin -->
+        <div x-show="recurring.length > 0" class="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+          <template x-for="item in recurring" :key="item.id + '-' + (item.active ? '1' : '0') + '-' + item.dueDay">
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border" :class="item.active !== false ? 'bg-skysoft-50 border-skysoft-100' : 'bg-slate-50 border-slate-200 opacity-70'">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-9 h-9 rounded-xl bg-white border border-skysoft-200 flex flex-col items-center justify-center shrink-0 leading-none">
+                  <span class="text-[8px] font-bold text-ink-muted uppercase">Tgl</span>
+                  <span class="text-[13px] font-extrabold text-skysoft-600 tabular-nums" x-text="item.dueDay"></span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[12px] font-bold text-ink truncate" x-text="item.name"></p>
+                  <p class="text-[10px] text-ink-muted truncate tabular-nums">
+                    <span x-text="formatRupiah(item.amount)"></span>
+                    <span> • </span>
+                    <span x-text="getWallet(item.walletId).name"></span>
+                    <span x-show="item.autoPost !== false" class="text-mint-600 font-semibold"> • Auto</span>
+                    <span x-show="item.active === false" class="text-amber-600 font-semibold"> • Jeda</span>
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button @click="toggleRecurringActive(item)" class="w-7 h-7 rounded-lg hover:bg-white text-ink-soft flex items-center justify-center" :title="item.active !== false ? 'Jeda jadwal' : 'Aktifkan jadwal'">
+                  <i :data-lucide="item.active !== false ? 'pause' : 'play'" class="w-3.5 h-3.5"></i>
+                </button>
+                <button @click="editRecurring(item)" class="w-7 h-7 rounded-lg hover:bg-white text-skysoft-600 flex items-center justify-center" title="Edit">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button @click="deleteRecurring(item.id)" class="w-7 h-7 rounded-lg hover:bg-coral-50 text-coral-500 flex items-center justify-center" title="Hapus">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Form Tambah / Edit -->
+        <form @submit.prevent="saveRecurring()" class="pt-3 border-t border-skysoft-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <p class="text-[12px] font-bold text-ink" x-text="editingRecurringId ? 'Edit Jadwal Rutin' : 'Tambah Jadwal Rutin'"></p>
+            <button x-show="editingRecurringId" type="button" @click="resetRecurringForm()" class="text-[11px] font-semibold text-ink-muted hover:text-ink">Batal edit</button>
+          </div>
+
+          <input type="text" x-model="recurringForm.name" placeholder="Nama (mis: Kos Bulanan, Adobe, Google Play)" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-ink-muted mb-1">Nominal (Rp)</label>
+              <input type="number" inputmode="numeric" x-model="recurringForm.amount" placeholder="150000" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-ink-muted mb-1">Tanggal Penarikan (1–31)</label>
+              <input type="number" min="1" max="31" x-model="recurringForm.dueDay" required class="w-full px-3 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-skysoft-300" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-ink-muted mb-1">Kategori</label>
+              <select x-model="recurringForm.categoryId" class="w-full px-2.5 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[12px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300">
+                <template x-for="cat in expenseCategories" :key="cat.id">
+                  <option :value="cat.id" x-text="cat.name"></option>
+                </template>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-ink-muted mb-1">Dompet Penarikan</label>
+              <select x-model="recurringForm.walletId" class="w-full px-2.5 py-2 rounded-xl bg-skysoft-50 border border-skysoft-200 text-[12px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-skysoft-300">
+                <template x-for="w in wallets" :key="w.id">
+                  <option :value="w.id" x-text="w.name"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2 pt-1 cursor-pointer">
+            <input type="checkbox" x-model="recurringForm.autoPost" class="mt-0.5 rounded border-skysoft-300 text-skysoft-500 focus:ring-skysoft-400" />
+            <span class="text-[11px] text-ink-soft leading-snug">
+              <b>Otomatis catat ke transaksi</b> saat tanggal penarikan tiba (tidak akan dobel meski dibuka di 2 HP).
+            </span>
+          </label>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-skysoft-500 hover:bg-skysoft-600 text-white text-[13px] font-bold transition" x-text="editingRecurringId ? 'Simpan Perubahan' : 'Simpan Jadwal Rutin'"></button>
         </form>
       </div>
     </div>

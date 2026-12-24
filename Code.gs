@@ -23,6 +23,7 @@ const SHEETS = {
   TX: 'Transaksi',
   WALLETS: 'Dompet',
   CATEGORIES: 'Kategori',
+  RECURRING: 'Rutin',
   SETTINGS: 'Settings'
 };
 
@@ -30,6 +31,7 @@ const HEADERS = {
   [SHEETS.TX]: ['id', 'date', 'type', 'amount', 'categoryId', 'walletId', 'toWalletId', 'note', 'updatedAt'],
   [SHEETS.WALLETS]: ['id', 'name', 'initialBalance', 'icon', 'color'],
   [SHEETS.CATEGORIES]: ['id', 'name', 'type', 'icon', 'color'],
+  [SHEETS.RECURRING]: ['id', 'name', 'amount', 'categoryId', 'walletId', 'dueDay', 'autoPost', 'active'],
   [SHEETS.SETTINGS]: ['key', 'value']
 };
 
@@ -127,6 +129,7 @@ function readAllData() {
   const txSheet = getSheet(SHEETS.TX);
   const wSheet = getSheet(SHEETS.WALLETS);
   const cSheet = getSheet(SHEETS.CATEGORIES);
+  const rSheet = getSheet(SHEETS.RECURRING);
   const sSheet = getSheet(SHEETS.SETTINGS);
 
   const transactions = [];
@@ -178,6 +181,24 @@ function readAllData() {
     });
   }
 
+  const recurring = [];
+  if (rSheet.getLastRow() > 1) {
+    const rows = rSheet.getRange(2, 1, rSheet.getLastRow() - 1, HEADERS[SHEETS.RECURRING].length).getValues();
+    rows.forEach((r) => {
+      if (!r[0]) return;
+      recurring.push({
+        id: String(r[0]),
+        name: String(r[1] || 'Pengeluaran Rutin'),
+        amount: Number(r[2]) || 0,
+        categoryId: String(r[3] || ''),
+        walletId: String(r[4] || ''),
+        dueDay: Math.min(31, Math.max(1, Number(r[5]) || 1)),
+        autoPost: String(r[6]).toLowerCase() !== 'false' && r[6] !== false,
+        active: String(r[7]).toLowerCase() !== 'false' && r[7] !== false
+      });
+    });
+  }
+
   const settings = {};
   if (sSheet.getLastRow() > 1) {
     const rows = sSheet.getRange(2, 1, sSheet.getLastRow() - 1, 2).getValues();
@@ -191,6 +212,7 @@ function readAllData() {
     transactions,
     wallets,
     categories,
+    recurring,
     settings: {
       appName: settings.appName || 'LangitKas',
       greetingName: settings.greetingName || 'Keluarga',
@@ -337,6 +359,28 @@ function doPost(e) {
 
       case 'deleteCategory': {
         const sheet = getSheet(SHEETS.CATEGORIES);
+        const deleted = deleteRowById(sheet, payload.id);
+        return jsonResponse({ ok: true, action, deleted, syncedAt: nowIso });
+      }
+
+      case 'saveRecurring': {
+        const sheet = getSheet(SHEETS.RECURRING);
+        const row = [
+          String(payload.id || `r-${Date.now()}`),
+          String(payload.name || 'Pengeluaran Rutin'),
+          Number(payload.amount) || 0,
+          String(payload.categoryId || ''),
+          String(payload.walletId || ''),
+          Math.min(31, Math.max(1, Number(payload.dueDay) || 1)),
+          payload.autoPost !== false,
+          payload.active !== false
+        ];
+        upsertRow(sheet, row[0], row);
+        return jsonResponse({ ok: true, action, id: row[0], syncedAt: nowIso });
+      }
+
+      case 'deleteRecurring': {
+        const sheet = getSheet(SHEETS.RECURRING);
         const deleted = deleteRowById(sheet, payload.id);
         return jsonResponse({ ok: true, action, deleted, syncedAt: nowIso });
       }
